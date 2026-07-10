@@ -1,0 +1,291 @@
+# AI Resume Copilot
+
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
+![LiteLLM](https://img.shields.io/badge/LiteLLM-provider--agnostic-6E56CF)
+![Groq](https://img.shields.io/badge/Groq-inference-F55036)
+![Gemini](https://img.shields.io/badge/Gemini-embeddings-4285F4)
+![RAG](https://img.shields.io/badge/RAG-lightweight-8A2BE2)
+![AI Agent](https://img.shields.io/badge/AI%20Agent-tool--calling-333333)
+![License](https://img.shields.io/badge/License-MIT-yellow)
+
+AI Resume Copilot compares a resume against a job description and returns a structured analysis: match score, strengths, gaps, tailored bullet points, likely interview questions, and missing keywords. Under the hood it's a small tool-calling agent with a lightweight RAG step, built on free-tier LLM providers through LiteLLM.
+
+I built it as a learning project while applying for Junior AI Solutions Engineer / AI Engineer / backend roles.
+
+---
+
+## Why I Built This
+
+Most "AI projects" I see in student portfolios (mine included, before this one) are a thin wrapper around a single chat completion call: take some input, stuff it into a prompt, print whatever comes back. That's a fine way to learn the API, but it doesn't show how AI features get built when they actually need to be reliable.
+
+I wanted to build the pieces that come after "call the LLM": an agent that can call tools instead of doing everything in one prompt, a small retrieval step to ground part of the output in real content, structured output that's validated rather than trusted, and enough error handling to survive a model that doesn't always cooperate — which, on a free-tier provider, happens more than you'd expect.
+
+Resume-vs-job-description matching was just a concrete task to hang all of that on. The point was never the resume analysis itself — it was implementing agents, tool calling, and RAG by hand instead of only reading about them.
+
+---
+
+## What It Does
+
+You send a resume (as pasted text, or as an uploaded PDF) and a job description. The backend runs a small agent loop against an LLM: the model can call two tools — a deterministic keyword-coverage scorer and a RAG-based interview-question retriever — before writing its final answer. That answer is returned as a JSON object validated against a fixed schema:
+
+- `match_score` (0-100)
+- `summary`
+- `strengths`
+- `gaps`
+- `resume_improvement_suggestions`
+- `tailored_bullet_points`
+- `interview_questions`
+- `recommended_keywords`
+
+There's a small React frontend to upload a PDF and see the results, but the backend is the focus of the project.
+
+---
+
+## Features
+
+Only what's actually implemented:
+
+- **Resume analysis** — resume + job description in, a structured fit breakdown out.
+- **PDF upload** — upload a real PDF instead of pasting text. Text extraction via `pypdf`; fails with a clean error instead of crashing if the PDF has no extractable text (e.g. a scanned image).
+- **Agent with tool calling** — the model can call tools mid-conversation before producing a final answer, using LiteLLM's OpenAI-style function calling. The loop itself is hand-rolled, not built on an agent framework.
+- **Lightweight RAG** — a curated bank of about 35 interview questions, embedded once and retrieved by cosine similarity. No vector database — the corpus is small enough that it doesn't need one.
+- **Structured outputs** — every response is validated against a Pydantic schema before it leaves the API.
+- **Retry mechanism** — if the model fails to emit a valid tool call (a real issue I hit with Groq's Llama 3.3 model, not a hypothetical), the agent retries a couple of times with a stricter instruction before giving up.
+- **Deterministic fallback** — if tool calling keeps failing after retries, the app runs both tools directly in Python (no LLM involved) and asks the model for the final JSON with no tools attached, so one flaky step doesn't fail the whole request.
+- **Friendly error handling** — malformed model output and provider rate limits are caught and turned into a clean, readable message instead of a raw exception string.
+- **React frontend** — one page: upload form, loading/error states, results view. No routing, no state management library.
+- **FastAPI backend** — the API itself, with CORS enabled so the frontend can call it from a different port.
+
+---
+
+## Architecture Overview
+
+```
+Client (React app or curl/Swagger)
+        │
+        ▼
+FastAPI endpoint (/analyze or /analyze/upload)
+        │  Pydantic validates the request
+        ▼
+Agent loop (ai_service.py)
+        │
+        ├─ calls the LLM with two tools available
+        ├─ if the model calls a tool → run it, feed the result back, repeat
+        │     (capped at a few iterations so it can't loop forever)
+        └─ once the model returns a final answer instead of a tool call:
+              parse it → validate it against the response schema →
+              if parsing fails, try to extract JSON from markdown/prose,
+              and if that still fails, ask the model to fix its own output once
+        │
+        ▼
+Validated JSON response back to the client
+```
+
+---
+
+## Architecture Diagram
+
+![Architecture Diagram](docs/architecture-diagram.png)
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Backend | Python, FastAPI, Pydantic, Uvicorn |
+| Frontend | React, Vite, plain CSS (no UI library, no Tailwind) |
+| AI | LiteLLM, Groq (`llama-3.3-70b-versatile`), Gemini (`gemini-embedding-001` embeddings), Langfuse (optional tracing) |
+| Testing | pytest, with the LLM and embedding calls mocked so the suite runs without API keys |
+| Infrastructure | `python-dotenv` for config. No database, no auth, no Docker yet (see Future Improvements) |
+
+---
+
+## Repository Structure
+
+```
+app/
+  main.py                       FastAPI app: /health, /analyze, /analyze/upload
+  config.py                     loads .env, exposes model names and API keys
+  schemas.py                    Pydantic request/response models
+  services/
+    ai_service.py               the agent loop, retries, fallback, JSON parsing/repair
+    tools.py                    the two tools the agent can call
+    rag_service.py              embeds and searches the interview-question corpus
+    pdf_service.py              PDF text extraction
+  prompts/
+    resume_analysis_prompt.py   the system/user prompt sent to the model
+  data/
+    interview_questions.json    the RAG corpus
+tests/                          pytest suite: one file per service module above,
+                                 plus test_main.py for the HTTP-level error handling
+                                 (rate limits, etc.) in main.py
+docs/
+  architecture-diagram.png       the diagram embedded above
+frontend/
+  src/
+    App.jsx                     top-level state (idle / loading / error / success)
+    api.js                      the fetch call to /analyze/upload
+    components/                 UploadForm, ResultsPanel, MatchScoreMeter
+```
+
+---
+
+## Engineering Challenges
+
+Problems I actually ran into while building this — not a hypothetical list.
+
+#### Groq tool-calling instability
+
+Every so often, instead of making a real function call, the model emitted one as literal text (`<function=retrieve_interview_questions,{...}>`), which Groq's API then rejects outright. It wasn't rare enough to ignore. I added a retry with a stricter "don't write tool calls as text" reminder, and if that still fails after a couple of attempts, the agent falls back to running both tools directly in Python and asking for the final answer without tools at all.
+
+#### JSON parsing robustness
+
+The final answer is supposed to be strict JSON, but a free-tier model doesn't always comply — sometimes it's wrapped in a markdown code fence, sometimes there's a sentence before or after it, and once it returned an empty string that broke `json.loads` with `Expecting value: line 1 column 1 (char 0)`. I added an extraction step (strip whitespace, unwrap a markdown fence, slice out the JSON object if there's text around it) and a last-resort repair call that asks the model to convert its own output into valid JSON before the request finally fails.
+
+#### Provider abstraction through LiteLLM
+
+I started with OpenAI, then switched to Groq (chat) + Gemini (embeddings) to avoid paying for a portfolio project. Because everything goes through LiteLLM, that was a config change rather than a rewrite. It also surfaced a real limitation: Groq rejects `response_format: json_object` combined with `tools` in the same request, which OpenAI allows. LiteLLM abstracts the API shape, not what each provider actually supports — I ended up relying on prompt instructions plus the parsing/repair step instead of native JSON mode during tool-calling turns.
+
+#### Friendly rate-limit handling
+
+Groq's free tier has a daily token quota, and I hit it more than once while testing. It originally surfaced as a raw `litellm.RateLimitError` string in the frontend. Now it's caught specifically and returned as a 429 with a clean JSON body instead of a stack trace.
+
+#### Staying provider-agnostic
+
+Across both provider changes above, the only files that changed were `config.py` and `.env` — `ai_service.py`, `tools.py`, and `rag_service.py` never needed to know which provider was behind `litellm.completion()` or `litellm.embedding()`.
+
+---
+
+## What I Learned
+
+Building the agent loop by hand (instead of using LangChain or a similar framework) made the mechanics of tool calling click in a way that reading about it didn't. It's genuinely just a loop: call the model, check if it asked for a tool, run the tool locally, append the result as a message, call the model again until it stops asking.
+
+Once that clicked, it also made it obvious why frameworks exist — the loop gets a lot more complicated with more tools, branching, or memory, and this simple version wouldn't scale as-is.
+
+RAG was smaller than I expected at this scale. I'd mentally filed it under "needs a vector database," but with ~35 corpus items, embedding them once and comparing with cosine similarity in plain Python is enough. The interesting engineering decision is knowing when that stops being true, not defaulting to a vector DB from day one.
+
+The bigger lesson was around reliability. LLM output is not a normal function return value — it can be malformed, it can be rate-limited, and it can fail in ways that are provider-specific.
+
+Structured outputs (Pydantic validation) turned out to be necessary but not sufficient on their own. I also needed retries, a deterministic fallback path, and JSON repair as separate layers, because each one handles a different failure mode.
+
+LiteLLM's provider abstraction is real but leaky — it standardizes the request/response shape, not what each provider actually supports. I only found that out by reading Groq's docs after hitting an actual 400 error.
+
+---
+
+## Future Improvements
+
+Things I'd add next, in rough order of what actually matters:
+
+- **Better evaluation** — right now correctness is "I tried it and it looked right." A small eval set with expected properties (does the score correlate with keyword coverage, are interview questions actually relevant) would catch regressions when I change the prompt.
+- **Multiple provider routing** — automatic fallback to a second provider if the primary one is rate-limited, instead of just surfacing a clean error.
+- **Conversation history** — right now every request is stateless; there's no way to ask a follow-up about a previous analysis.
+- **Docker** — there's no container yet; it's just a local venv and `npm run dev`.
+- **Deployment** — currently local-only. Deploying it somewhere would mean dealing with CORS for a real domain, and a real database if any state gets added.
+- **User accounts** — only relevant if this became a multi-user tool instead of a portfolio piece, but worth noting as the natural next step if it did.
+
+---
+
+## Local Setup
+
+Requires Python 3.10+ (the code uses `X | None` type hints) and a recent Node.js (18+).
+
+**Backend**
+
+```powershell
+# from the project root
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+copy .env.example .env
+# edit .env and add your GROQ_API_KEY and GEMINI_API_KEY (see Environment Variables)
+
+uvicorn app.main:app --reload
+```
+
+The API runs at `http://127.0.0.1:8000`. Swagger docs at `http://127.0.0.1:8000/docs`.
+
+Run the tests (no API keys needed — the LLM and embedding calls are mocked):
+
+```powershell
+pytest
+```
+
+**Frontend** (in a second terminal, with the backend already running)
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Vite prints a local URL, typically `http://localhost:5173`.
+
+---
+
+## Environment Variables
+
+Backend (`.env`, see `.env.example`):
+
+| Variable | Required | Default | What it's for |
+|---|---|---|---|
+| `GROQ_API_KEY` | Yes | — | API key for chat/tool-calling completions. Free tier at [console.groq.com](https://console.groq.com/) |
+| `MODEL_NAME` | No | `groq/llama-3.3-70b-versatile` | Any [LiteLLM model string](https://docs.litellm.ai/docs/providers) — swapping providers is just this plus the matching API key |
+| `GEMINI_API_KEY` | Yes | — | API key for embeddings (used by the RAG retriever). Free tier at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+| `EMBEDDING_MODEL` | No | `gemini/gemini-embedding-001` | Embedding model used by the RAG retriever |
+| `LANGFUSE_PUBLIC_KEY` | No | empty | Enables Langfuse tracing when set together with the secret key |
+| `LANGFUSE_SECRET_KEY` | No | empty | Enables Langfuse tracing when set |
+| `LANGFUSE_HOST` | No | `https://cloud.langfuse.com` | Langfuse instance URL, if self-hosting |
+
+Leaving the Langfuse keys empty is fine — tracing is just disabled, nothing breaks.
+
+Frontend (`frontend/.env`, see `frontend/.env.example`):
+
+| Variable | Required | Default | What it's for |
+|---|---|---|---|
+| `VITE_API_BASE_URL` | No | `http://127.0.0.1:8000` | Where the frontend sends its API requests |
+
+---
+
+## API Endpoints
+
+**`GET /health`**
+Returns `{"status": "ok"}`. Sanity check, nothing else.
+
+**`POST /analyze`**
+JSON body:
+```json
+{ "resume_text": "...", "job_description": "..." }
+```
+Returns a `ResumeAnalysisResponse` (see What It Does for the fields).
+
+**`POST /analyze/upload`**
+Multipart form with a `resume_pdf` file and a `job_description` field. Same response shape as `/analyze`.
+
+**Error responses**
+
+| Status | When |
+|---|---|
+| 422 | Invalid request body, or a PDF with no extractable text |
+| 429 | The AI provider's rate/quota limit was hit — returned as `{"error": "...", "message": "..."}` instead of the raw provider exception |
+| 500 | Unexpected server-side error |
+| 502 | The agent couldn't produce a valid final answer even after the retry and repair steps |
+
+---
+
+## License
+
+MIT.
+
+---
+
+## Acknowledgements
+
+- [LiteLLM](https://github.com/BerriAI/litellm) — made switching LLM providers a config change instead of a rewrite.
+- [FastAPI](https://fastapi.tiangolo.com/) — request validation and docs for free.
+- [React](https://react.dev/) — the frontend.
+- [Groq](https://groq.com/) — free-tier inference for the agent.
+- [Google Gemini](https://ai.google.dev/) — free-tier embeddings for the RAG retriever.
