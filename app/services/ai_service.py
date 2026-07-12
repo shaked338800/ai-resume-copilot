@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from app import config
 from app.prompts.resume_analysis_prompt import RESPONSE_JSON_SCHEMA_HINT, build_messages
 from app.schemas import ResumeAnalysisResponse
+from app.security_utils import redact_secrets, truncate
 from app.services.tools import (
     TOOL_FUNCTIONS,
     TOOLS,
@@ -88,7 +89,7 @@ def _complete_with_tools(messages: list[dict]):
                 "tool_use_failed on attempt %d/%d: %s",
                 attempt + 1,
                 MAX_TOOL_CALL_RETRIES + 1,
-                exc,
+                redact_secrets(str(exc)),
             )
             last_exc = exc
 
@@ -110,7 +111,7 @@ def analyze_resume(resume_text: str, job_description: str) -> ResumeAnalysisResp
             logger.warning(
                 "Tool-calling failed after retries (%s); falling back to "
                 "deterministic tool execution.",
-                exc,
+                redact_secrets(str(exc)),
             )
             return _analyze_with_deterministic_fallback(resume_text, job_description, messages)
 
@@ -232,14 +233,20 @@ def _parse_final_response(raw_content: str) -> ResumeAnalysisResponse:
     if result is not None:
         return result
 
-    logger.warning("Could not parse LLM output as JSON on first attempt: %r", raw_content)
+    logger.warning(
+        "Could not parse LLM output as JSON on first attempt: %r",
+        truncate(redact_secrets(raw_content or "")),
+    )
 
     repaired_content = _repair_json_via_llm(raw_content)
     result = _try_parse(repaired_content)
     if result is not None:
         return result
 
-    logger.warning("Repair attempt also failed to produce valid JSON: %r", repaired_content)
+    logger.warning(
+        "Repair attempt also failed to produce valid JSON: %r",
+        truncate(redact_secrets(repaired_content or "")),
+    )
 
     raise HTTPException(
         status_code=502,

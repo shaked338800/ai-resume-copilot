@@ -1,16 +1,25 @@
 """FastAPI app entrypoint: exposes /health, /analyze, and /analyze/upload."""
+import logging
+import time
+from collections import defaultdict, deque
+
 import litellm
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.schemas import ResumeAnalysisRequest, ResumeAnalysisResponse
+from app.schemas import MAX_JOB_DESCRIPTION_LENGTH, ResumeAnalysisRequest, ResumeAnalysisResponse
+from app.security_utils import redact_secrets
 from app.services.ai_service import analyze_resume
 from app.services.pdf_service import extract_text_from_pdf
 
+logger = logging.getLogger(__name__)
+
 app = FastAPI(title="AI Resume Copilot", version="0.1.0")
 
-# Allows the local Vite dev server (a different origin/port) to call this API.
+# Allows the local Vite dev server and the deployed frontend (different
+# origins/ports) to call this API. Methods/headers are scoped to what the
+# frontend actually sends, not left wildcarded.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -18,9 +27,66 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "https://ai-resume-copilot-six.vercel.app",
     ],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
+
+# Rejects oversized requests before the body is fully read into memory.
+# Content-Length can be absent or wrong (e.g. chunked encoding), so this is a
+# fast-path guard, not the only guard - the upload endpoint also caps the
+# actual bytes read for the PDF specifically.
+MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+@app.middleware("http")
+async def limit_request_body_size(request: Request, call_next):
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            too_large = int(content_length) > MAX_REQUEST_BODY_BYTES
+        except ValueError:
+            too_large = False
+        if too_large:
+            return JSONResponse(
+                status_code=413,
+                content={
+                    "error": "Request too large.",
+                    "message": "The request body exceeds the maximum allowed size.",
+                },
+            )
+    return await call_next(request)
+
+
+# Simple in-memory per-IP sliding-window limiter. Good enough for a single
+# Render instance; resets on restart and doesn't share state across
+# instances, which is an acceptable tradeoff for this app's scale.
+RATE_LIMIT_WINDOW_SECONDS = 60
+RATE_LIMIT_MAX_REQUESTS = 20
+
+_rate_limit_log: dict[str, deque] = defaultdict(deque)
+
+
+def _client_key(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def enforce_rate_limit(request: Request) -> None:
+    now = time.monotonic()
+    log = _rate_limit_log[_client_key(request)]
+    while log and now - log[0] > RATE_LIMIT_WINDOW_SECONDS:
+        log.popleft()
+    if len(log) >= RATE_LIMIT_MAX_REQUESTS:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a minute and try again.",
+        )
+    log.append(now)
+
+
+def reset_rate_limit_state() -> None:
+    """Test-only helper: clears in-memory rate-limit counters between tests."""
+    _rate_limit_log.clear()
+
 
 # litellm.RateLimitError covers any provider's rate/quota limit (Groq's included),
 # so this stays correct even if MODEL_NAME later points at a different provider.
@@ -32,9 +98,33 @@ RATE_LIMIT_RESPONSE_BODY = {
     ),
 }
 
+# Exception text (provider errors, tracebacks) is never returned to the
+# client - it may contain request/internal details - only this fixed message
+# is. The real exception is still logged (redacted) server-side.
+GENERIC_ERROR_DETAIL = "An unexpected error occurred while analyzing the resume. Please try again."
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB - generous for a text-based resume PDF
+
 
 def _rate_limit_response() -> JSONResponse:
     return JSONResponse(status_code=429, content=RATE_LIMIT_RESPONSE_BODY)
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_exception(request: Request, exc: Exception) -> JSONResponse:
+    """Catch-all safety net so an unforeseen bug still returns a sanitized
+    response (with CORS headers - unlike an exception left to propagate to
+    Starlette's default handler, which bypasses CORSMiddleware entirely)."""
+    logger.exception(
+        "Unhandled exception on %s %s: %s",
+        request.method,
+        request.url.path,
+        redact_secrets(str(exc)),
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"error": "Internal server error.", "message": GENERIC_ERROR_DETAIL},
+    )
 
 
 @app.get("/health")
@@ -42,7 +132,11 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-@app.post("/analyze", response_model=ResumeAnalysisResponse)
+@app.post(
+    "/analyze",
+    response_model=ResumeAnalysisResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
 def analyze(request: ResumeAnalysisRequest) -> ResumeAnalysisResponse:
     try:
         return analyze_resume(request.resume_text, request.job_description)
@@ -51,18 +145,41 @@ def analyze(request: ResumeAnalysisRequest) -> ResumeAnalysisResponse:
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Unexpected error: {exc}") from exc
+        logger.exception("Unexpected error during /analyze: %s", redact_secrets(str(exc)))
+        raise HTTPException(status_code=500, detail=GENERIC_ERROR_DETAIL) from exc
 
 
-@app.post("/analyze/upload", response_model=ResumeAnalysisResponse)
+@app.post(
+    "/analyze/upload",
+    response_model=ResumeAnalysisResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
 def analyze_upload(
     resume_pdf: UploadFile = File(...),
-    job_description: str = Form(...),
+    job_description: str = Form(..., min_length=1, max_length=MAX_JOB_DESCRIPTION_LENGTH),
 ) -> ResumeAnalysisResponse:
+    file_bytes = resume_pdf.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(file_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="The uploaded PDF is too large (max 5 MB).",
+        )
+    if not file_bytes.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=422,
+            detail="The uploaded file is not a valid PDF.",
+        )
+
     try:
-        resume_text = extract_text_from_pdf(resume_pdf.file.read())
+        resume_text = extract_text_from_pdf(file_bytes)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.warning("Failed to parse uploaded PDF: %s", redact_secrets(str(exc)))
+        raise HTTPException(
+            status_code=422,
+            detail="Could not read the uploaded PDF. Make sure it's a valid, non-corrupted PDF file.",
+        ) from exc
 
     try:
         return analyze_resume(resume_text, job_description)
@@ -71,4 +188,5 @@ def analyze_upload(
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Unexpected error: {exc}") from exc
+        logger.exception("Unexpected error during /analyze/upload: %s", redact_secrets(str(exc)))
+        raise HTTPException(status_code=500, detail=GENERIC_ERROR_DETAIL) from exc
