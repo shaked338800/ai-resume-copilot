@@ -1,5 +1,6 @@
 """FastAPI app entrypoint: exposes /health, /analyze, and /analyze/upload."""
 import logging
+import math
 import time
 from collections import defaultdict, deque
 
@@ -10,22 +11,32 @@ from fastapi.responses import JSONResponse
 
 from app import config
 from app.schemas import MAX_JOB_DESCRIPTION_LENGTH, ResumeAnalysisRequest, ResumeAnalysisResponse
-from app.security_utils import redact_secrets
+from app.security_utils import redact_secrets, truncate
 from app.services.ai_service import analyze_resume
 from app.services.pdf_service import extract_text_from_pdf
+from app.services.provider_errors import (
+    PROVIDER_CONFIG_ERROR_BODY,
+    classify_rate_limit,
+    describe_provider_config_error,
+    is_provider_config_error,
+    rate_limit_response_body,
+)
 
 logger = logging.getLogger(__name__)
 
 # Logged through uvicorn's logger so it shows in the server console by default:
 # makes a missing/misspelled MODEL_NAME (silently falling back to the default)
 # visible at startup. Model names only - never key values.
-logging.getLogger("uvicorn.error").info(
+_startup_logger = logging.getLogger("uvicorn.error")
+_startup_logger.info(
     "AI config: chat model=%s, embedding model=%s, GROQ_API_KEY set=%s, GEMINI_API_KEY set=%s",
     config.MODEL_NAME,
     config.EMBEDDING_MODEL,
     bool(config.GROQ_API_KEY),
     bool(config.GEMINI_API_KEY),
 )
+for _warning in config.startup_warnings():
+    _startup_logger.warning("AI config: %s", _warning)
 
 app = FastAPI(title="AI Resume Copilot", version="0.1.0")
 
@@ -100,16 +111,6 @@ def reset_rate_limit_state() -> None:
     _rate_limit_log.clear()
 
 
-# litellm.RateLimitError covers any provider's rate/quota limit (Groq's included),
-# so this stays correct even if MODEL_NAME later points at a different provider.
-RATE_LIMIT_RESPONSE_BODY = {
-    "error": "Daily AI quota reached.",
-    "message": (
-        "The free AI provider has reached its daily usage limit. "
-        "Please try again in a few minutes."
-    ),
-}
-
 # Exception text (provider errors, tracebacks) is never returned to the
 # client - it may contain request/internal details - only this fixed message
 # is. The real exception is still logged (redacted) server-side.
@@ -118,8 +119,39 @@ GENERIC_ERROR_DETAIL = "An unexpected error occurred while analyzing the resume.
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB - generous for a text-based resume PDF
 
 
-def _rate_limit_response() -> JSONResponse:
-    return JSONResponse(status_code=429, content=RATE_LIMIT_RESPONSE_BODY)
+def _rate_limit_response(exc: Exception) -> JSONResponse:
+    """litellm.RateLimitError covers any provider's rate/quota limit, so this
+    stays correct if MODEL_NAME/EMBEDDING_MODEL point at other providers."""
+    info = classify_rate_limit(exc)
+    logger.warning(
+        "AI provider rate limit (%s, retry_after=%s): %s",
+        info.kind.value,
+        info.retry_after_seconds,
+        truncate(redact_secrets(str(exc)), 300),
+    )
+    headers = None
+    if info.retry_after_seconds is not None:
+        headers = {"Retry-After": str(max(1, math.ceil(info.retry_after_seconds)))}
+    return JSONResponse(status_code=429, content=rate_limit_response_body(info), headers=headers)
+
+
+def _run_analysis(resume_text: str, job_description: str, endpoint: str):
+    """Shared error handling for both analysis endpoints. Provider errors are
+    mapped to fixed client messages; details only go to the (redacted) log."""
+    try:
+        return analyze_resume(resume_text, job_description)
+    except litellm.RateLimitError as exc:
+        return _rate_limit_response(exc)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        if is_provider_config_error(exc):
+            # Retrying won't help and the cause is server-side config, so this
+            # is a 503 with a generic message; the specifics go to the log.
+            logger.error("%s (during %s)", describe_provider_config_error(exc), endpoint)
+            return JSONResponse(status_code=503, content=PROVIDER_CONFIG_ERROR_BODY)
+        logger.exception("Unexpected error during %s: %s", endpoint, redact_secrets(str(exc)))
+        raise HTTPException(status_code=500, detail=GENERIC_ERROR_DETAIL) from exc
 
 
 @app.exception_handler(Exception)
@@ -150,15 +182,7 @@ def health() -> dict:
     dependencies=[Depends(enforce_rate_limit)],
 )
 def analyze(request: ResumeAnalysisRequest) -> ResumeAnalysisResponse:
-    try:
-        return analyze_resume(request.resume_text, request.job_description)
-    except litellm.RateLimitError:
-        return _rate_limit_response()
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.exception("Unexpected error during /analyze: %s", redact_secrets(str(exc)))
-        raise HTTPException(status_code=500, detail=GENERIC_ERROR_DETAIL) from exc
+    return _run_analysis(request.resume_text, request.job_description, "/analyze")
 
 
 @app.post(
@@ -193,12 +217,4 @@ def analyze_upload(
             detail="Could not read the uploaded PDF. Make sure it's a valid, non-corrupted PDF file.",
         ) from exc
 
-    try:
-        return analyze_resume(resume_text, job_description)
-    except litellm.RateLimitError:
-        return _rate_limit_response()
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.exception("Unexpected error during /analyze/upload: %s", redact_secrets(str(exc)))
-        raise HTTPException(status_code=500, detail=GENERIC_ERROR_DETAIL) from exc
+    return _run_analysis(resume_text, job_description, "/analyze/upload")

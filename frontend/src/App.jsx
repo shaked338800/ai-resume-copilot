@@ -47,7 +47,7 @@ export default function App() {
             <span className="spinner" aria-hidden="true" />
             <div className="loading-text">
               <span className="loading-title">Analyzing your resume...</span>
-              <span className="loading-subtitle">This usually takes 3–5 seconds.</span>
+              <span className="loading-subtitle">This can take a little while — please keep this page open.</span>
             </div>
           </div>
         )}

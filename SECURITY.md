@@ -35,7 +35,7 @@ This is a mitigation, not a guarantee — LLMs are not perfectly robust to injec
 - **No provider API key is ever sent to, or reachable from, the frontend.** The only environment variable the frontend uses is `VITE_API_BASE_URL` (`frontend/src/api.js`), which is a public URL, not a secret.
 - `.env` is listed in `.gitignore` and has never been committed to this repository's git history; only `.env.example` (with placeholder values) is tracked.
 - The LLM and embedding calls are made exclusively from the backend (`app/services/ai_service.py`, `app/services/rag_service.py`) via LiteLLM — the browser never talks to Groq or Gemini directly.
-- `app/security_utils.py` provides `redact_secrets()`, which strips any configured secret value (if it ever appeared in a string) plus common key/token patterns (e.g. `gsk_...`, `Bearer ...`) before that string is logged. This is applied to log lines derived from provider errors and LLM output.
+- `app/security_utils.py` provides `redact_secrets()`, which strips any configured secret value (if it ever appeared in a string) plus common key/token patterns (Groq `gsk_...`, both Gemini key formats `AIza...` and `AQ....`, `?key=...` URL query parameters, `Bearer ...`) before that string is logged. This is applied to log lines derived from provider errors and LLM output.
 
 ## File Upload Security
 
@@ -68,7 +68,9 @@ All AI output is validated against `ResumeAnalysisResponse` (`app/schemas.py`) b
 - The real exception is logged server-side via `logger.exception`/`logger.warning`, passed through `redact_secrets()` first.
 - Log lines that include raw LLM output are truncated (`truncate()` in `app/security_utils.py`) to avoid dumping unbounded model/user-derived text into logs.
 - A global exception handler (`@app.exception_handler(Exception)` in `app/main.py`) acts as a catch-all: any exception not otherwise handled still returns a sanitized `500` JSON response. This also ensures CORS headers are present on every error response — Starlette's default unhandled-exception path bypasses `CORSMiddleware` entirely, which previously caused corrupt-upload errors to appear as CORS failures in the browser instead of the actual error.
-- Provider rate-limit errors (`litellm.RateLimitError`) are caught specifically and returned as a clean `429` with a friendly message, instead of a raw provider stack trace.
+- Provider rate-limit errors (`litellm.RateLimitError`) are caught specifically and returned as a clean `429` with a fixed message chosen by limit type (per-minute, daily, request too large, unknown — see `app/services/provider_errors.py`), instead of a raw provider stack trace. Provider details such as organization IDs and model names are never echoed to the client.
+- Provider configuration errors (rejected API key, unknown or retired model) return a generic `503` that doesn't reveal which provider, model, or key is involved. The server log gets an actionable, redacted diagnostic naming the provider, model, HTTP status, and the env var to check (never its value).
+- At startup the backend logs the configured model names, whether each API key is set (yes/no only), and warnings for misspelled variable names in `.env` or a model whose provider key is missing.
 
 ## Rate Limiting & Abuse Protection
 
@@ -85,7 +87,9 @@ All AI output is validated against `ResumeAnalysisResponse` (`app/schemas.py`) b
 
 The pytest suite includes tests specifically targeting the behaviors above:
 
-- `tests/test_main.py` — rate limiting, oversized uploads/requests, invalid/corrupted PDFs, sanitized error responses (no leaked exception text or secret values), CORS headers present on error paths.
+- `tests/test_main.py` — rate limiting, oversized uploads/requests, invalid/corrupted PDFs, sanitized error responses (no leaked exception text, secret values, or provider details), CORS headers present on error paths, generic `503` for provider configuration errors.
+- `tests/test_provider_errors.py` — rate-limit classification and retry hints from real Groq/Gemini message formats, provider configuration error detection, and redacted diagnostics.
+- `tests/test_config.py` — startup configuration warnings (misspelled `.env` names, missing provider keys) never include values.
 - `tests/test_prompt_injection.py` — untrusted content is properly delimited in the built prompt, and out-of-range/oversized model output is rejected by schema validation.
 - `tests/test_security_utils.py` — secret redaction and log truncation.
 - `tests/test_pdf_service.py`, `tests/test_ai_service.py` — PDF extraction edge cases and malformed/malicious LLM output handling.

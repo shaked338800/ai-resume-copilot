@@ -52,9 +52,9 @@ Only what's actually implemented:
 - **Agent with tool calling** — the model can call tools mid-conversation before producing a final answer, using LiteLLM's OpenAI-style function calling. The loop itself is hand-rolled, not built on an agent framework.
 - **Lightweight RAG** — a curated bank of about 35 interview questions, embedded once and retrieved by cosine similarity. No vector database — the corpus is small enough that it doesn't need one.
 - **Structured outputs** — every response is validated against a Pydantic schema before it leaves the API.
-- **Retry mechanism** — if the model fails to emit a valid tool call (a real issue I hit with Groq's Llama 3.3 model, not a hypothetical), the agent retries a couple of times with a stricter instruction before giving up.
+- **Retry mechanism** — if the model fails to emit a valid tool call (a real issue I hit with a Groq-hosted model, not a hypothetical), the agent retries a couple of times with a stricter instruction before giving up.
 - **Deterministic fallback** — if tool calling keeps failing after retries, the app runs both tools directly in Python (no LLM involved) and asks the model for the final JSON with no tools attached, so one flaky step doesn't fail the whole request.
-- **Friendly error handling** — malformed model output and provider rate limits are caught and turned into a clean, readable message instead of a raw exception string.
+- **Friendly error handling** — malformed model output, provider rate limits, and provider configuration problems (rejected API key, unknown or retired model) are caught and turned into a clean, readable message instead of a raw exception string. Rate limits are told apart: a temporary per-minute limit ("wait about 20 seconds"), an exhausted daily quota, or a single request that's too large.
 - **React frontend** — one page: upload form, loading/error states, results view. No routing, no state management library.
 - **FastAPI backend** — the API itself, with CORS enabled so the frontend can call it from a different port.
 
@@ -151,7 +151,7 @@ I started with OpenAI, then switched to Groq (chat) + Gemini (embeddings) to avo
 
 #### Friendly rate-limit handling
 
-Groq's free tier has a daily token quota, and I hit it more than once while testing. It originally surfaced as a raw `litellm.RateLimitError` string in the frontend. Now it's caught specifically and returned as a 429 with a clean JSON body instead of a stack trace.
+Groq's free tier has both a per-minute token limit (one analysis uses most of it) and a daily quota, and I hit both while testing. It originally surfaced as a raw `litellm.RateLimitError` string in the frontend. Now it's caught specifically and returned as a 429 with a clean JSON body. LiteLLM doesn't say *which* limit a provider hit, so `app/services/provider_errors.py` reads it from the provider's message: per-minute limits tell the user how long to wait (and set a `Retry-After` header), while daily-quota exhaustion says so instead of suggesting a retry in a few minutes.
 
 #### Staying provider-agnostic
 
@@ -270,9 +270,10 @@ Multipart form with a `resume_pdf` file and a `job_description` field. Same resp
 | Status | When |
 |---|---|
 | 422 | Invalid request body, or a PDF with no extractable text |
-| 429 | The AI provider's rate/quota limit was hit — returned as `{"error": "...", "message": "..."}` instead of the raw provider exception |
+| 429 | Too many requests to this API, or the AI provider's rate/quota limit was hit. Provider limits return `{"error": "...", "message": "...", "reason": "per_minute" \| "daily" \| "request_too_large" \| "unknown"}`, plus a `Retry-After` header when the provider says how long to wait |
 | 500 | Unexpected server-side error |
 | 502 | The agent couldn't produce a valid final answer even after the retry and repair steps |
+| 503 | The server's AI provider configuration is broken (API key rejected, model unknown or retired). The client gets a generic message; the server log names the provider, model, and env var to fix |
 
 ---
 
