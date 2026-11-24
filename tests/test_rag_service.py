@@ -26,7 +26,7 @@ def test_retrieve_questions_returns_top_k_by_similarity(monkeypatch):
     monkeypatch.setattr(
         rag_service.litellm,
         "embedding",
-        lambda model, input: _fake_embedding_response([vectors_by_text[t] for t in input]),
+        lambda model, input, **kwargs: _fake_embedding_response([vectors_by_text[t] for t in input]),
     )
 
     result = rag_service.retrieve_questions("query about python", k=2)

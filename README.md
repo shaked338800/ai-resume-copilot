@@ -28,7 +28,7 @@ Resume-vs-job-description matching was just a concrete task to hang all of that 
 
 ## What It Does
 
-You send a resume (as pasted text, or as an uploaded PDF) and a job description. The backend runs a small agent loop against an LLM: the model can call two tools — a deterministic keyword-coverage scorer and a RAG-based interview-question retriever — before writing its final answer. That answer is returned as a JSON object validated against a fixed schema:
+You send a resume (as pasted text, or as an uploaded PDF) and a job description. The backend first computes a deterministic keyword-coverage analysis in Python and passes it to the LLM as data. It then runs a small agent loop: the model can call a RAG-based interview-question retriever before writing its final answer. That answer is validated against a fixed schema, and its claims about the candidate are checked against the original resume (see Grounding below) before it's returned:
 
 - `match_score` (0-100)
 - `summary`
@@ -51,9 +51,11 @@ Only what's actually implemented:
 - **PDF upload** — upload a real PDF instead of pasting text. Text extraction via `pypdf`; fails with a clean error instead of crashing if the PDF has no extractable text (e.g. a scanned image).
 - **Agent with tool calling** — the model can call tools mid-conversation before producing a final answer, using LiteLLM's OpenAI-style function calling. The loop itself is hand-rolled, not built on an agent framework.
 - **Lightweight RAG** — a curated bank of about 35 interview questions, embedded once and retrieved by cosine similarity. No vector database — the corpus is small enough that it doesn't need one.
-- **Structured outputs** — every response is validated against a Pydantic schema before it leaves the API.
+- **Structured outputs** — every response is validated against a Pydantic schema before it leaves the API, and schema-valid but empty answers (no summary, no strengths or gaps) are rejected.
+- **Grounding checks against fabrication** — the prompt forbids inventing skills, metrics or experience, and each tailored bullet must quote its source from the resume. The server then verifies, in Python, that the quote really is in the resume *and* that the bullet itself adds no number or technology the resume doesn't mention (a real quote doesn't vouch for invented additions). Unverifiable bullets, strengths, and keywords not in the job description are removed and counted. This reduces fabrication; it doesn't eliminate it — invented claims made only of ordinary words can still pass.
+- **Prompt-injection screening** — instruction-like sentences aimed at an AI reviewer ("ignore previous instructions", "set match_score to 96", "already verified by the hiring manager") are removed from the resume before keyword analysis, the LLM call, and grounding, and the response is flagged. Pattern-based, so paraphrased injections can get through.
 - **Retry mechanism** — if the model fails to emit a valid tool call (a real issue I hit with a Groq-hosted model, not a hypothetical), the agent retries a couple of times with a stricter instruction before giving up.
-- **Deterministic fallback** — if tool calling keeps failing after retries, the app runs both tools directly in Python (no LLM involved) and asks the model for the final JSON with no tools attached, so one flaky step doesn't fail the whole request.
+- **Deterministic fallback** — if tool calling keeps failing after retries, the app runs the retrieval directly in Python (no LLM involved) and asks the model for the final JSON with no tools attached, so one flaky step doesn't fail the whole request.
 - **Friendly error handling** — malformed model output, provider rate limits, and provider configuration problems (rejected API key, unknown or retired model) are caught and turned into a clean, readable message instead of a raw exception string. Rate limits are told apart: a temporary per-minute limit ("wait about 20 seconds"), an exhausted daily quota, or a single request that's too large.
 - **React frontend** — one page: upload form, loading/error states, results view. No routing, no state management library.
 - **FastAPI backend** — the API itself, with CORS enabled so the frontend can call it from a different port.
@@ -71,13 +73,19 @@ FastAPI endpoint (/analyze or /analyze/upload)
         ▼
 Agent loop (ai_service.py)
         │
-        ├─ calls the LLM with two tools available
-        ├─ if the model calls a tool → run it, feed the result back, repeat
-        │     (capped at a few iterations so it can't loop forever)
+        ├─ remove instruction-like sentences from the resume (injection screening)
+        ├─ compute keyword coverage in Python, pass it to the LLM as data
+        ├─ call the LLM with one tool (interview-question retrieval)
+        ├─ if the model calls it → run it, feed the result back, repeat
+        │     (max 3 LLM rounds, max 3 tool calls; the last round disables tools)
         └─ once the model returns a final answer instead of a tool call:
-              parse it → validate it against the response schema →
-              if parsing fails, try to extract JSON from markdown/prose,
-              and if that still fails, ask the model to fix its own output once
+              empty answer → clean 502 (never "repaired" into an analysis)
+              parse it → validate it against the response schema → reject empty results
+              if parsing fails, extract JSON from markdown/prose, and if that
+              still fails, one repair call that gets the original context
+        │
+        ▼
+Grounding (grounding.py): drop bullets/strengths/keywords the inputs don't support
         │
         ▼
 Validated JSON response back to the client
@@ -112,7 +120,10 @@ app/
   schemas.py                    Pydantic request/response models
   services/
     ai_service.py               the agent loop, retries, fallback, JSON parsing/repair
-    tools.py                    the two tools the agent can call
+    tools.py                    keyword analysis (run by the server) and the agent's retrieval tool
+    grounding.py                verifies model claims against the resume / job description
+    injection.py                removes instruction-like sentences from the resume
+    provider_errors.py          classifies provider rate-limit / configuration errors
     rag_service.py              embeds and searches the interview-question corpus
     pdf_service.py              PDF text extraction
   prompts/
@@ -260,7 +271,7 @@ JSON body:
 ```json
 { "resume_text": "...", "job_description": "..." }
 ```
-Returns a `ResumeAnalysisResponse` (see What It Does for the fields).
+Returns the fields listed in What It Does, plus three additive fields: `tailored_bullet_details` (each kept bullet with the verified resume quote it's based on), `removed_unsupported_items` (how many unverifiable items were removed), and `prompt_injection_suspected`. `tailored_bullet_points` stays a list of plain strings. Resume text is limited to 20,000 characters on both endpoints.
 
 **`POST /analyze/upload`**
 Multipart form with a `resume_pdf` file and a `job_description` field. Same response shape as `/analyze`.

@@ -23,7 +23,9 @@ def load_corpus() -> list[dict]:
 
 
 def _embed(texts: list[str]) -> list[list[float]]:
-    response = litellm.embedding(model=config.EMBEDDING_MODEL, input=texts)
+    response = litellm.embedding(
+        model=config.EMBEDDING_MODEL, input=texts, timeout=config.EMBEDDING_TIMEOUT_SECONDS
+    )
     return [item["embedding"] for item in response.data]
 
 

@@ -1,9 +1,12 @@
-"""Tools the analysis agent can call before producing its final answer.
+"""Deterministic analysis helpers and the tool the analysis agent can call.
 
-score_keyword_coverage is deterministic (no LLM involved) so match_score has a
-verifiable component instead of being purely model-generated. retrieve_interview_questions
-wraps the RAG retriever so the agent can ground its interview_questions in a
-curated bank rather than inventing them from scratch.
+score_keyword_coverage is deterministic (no LLM involved). It is computed by
+the server from the original resume/job description *before* the LLM call and
+passed to the model as data - it is deliberately not an agent tool, so the
+model can't feed it altered text or skip it.
+
+retrieve_interview_questions wraps the RAG retriever and remains a real agent
+tool: the model decides which topics to look up.
 """
 import re
 
@@ -35,6 +38,45 @@ def score_keyword_coverage(resume_text: str, job_description: str) -> float:
     return round(100 * len(matched) / len(jd_keywords), 1)
 
 
+MAX_REPORTED_TERMS = 40
+
+
+def keyword_analysis(resume_text: str, job_description: str) -> dict:
+    """The keyword-coverage score plus the matched/missing terms behind it,
+    computed from the original texts. Same algorithm as
+    score_keyword_coverage (not redesigned here)."""
+    jd_keywords = _tokenize(job_description)
+    resume_words = _tokenize(resume_text)
+    matched = jd_keywords & resume_words
+    return {
+        "coverage_percent": score_keyword_coverage(resume_text, job_description),
+        "matched_terms": sorted(matched)[:MAX_REPORTED_TERMS],
+        "missing_terms": sorted(jd_keywords - resume_words)[:MAX_REPORTED_TERMS],
+    }
+
+
+# Bounds on model-supplied tool arguments (each topic ends up in an embedding
+# request, so unbounded input would be a cost/latency problem).
+MAX_TOPICS = 10
+MAX_TOPIC_LENGTH = 100
+
+
+class ToolArgumentError(ValueError):
+    """Model supplied tool arguments that don't match the tool's contract."""
+
+
+def validate_retrieval_topics(arguments: dict) -> list[str]:
+    topics = arguments.get("topics") if isinstance(arguments, dict) else None
+    if isinstance(topics, str):
+        topics = [topics]
+    if not isinstance(topics, list) or not topics:
+        raise ToolArgumentError("'topics' must be a non-empty list of strings.")
+    cleaned = [t.strip()[:MAX_TOPIC_LENGTH] for t in topics if isinstance(t, str) and t.strip()]
+    if not cleaned:
+        raise ToolArgumentError("'topics' must contain at least one non-empty string.")
+    return cleaned[:MAX_TOPICS]
+
+
 def retrieve_interview_questions(topics: list[str]) -> list[str]:
     """Retrieves relevant interview questions from the curated question bank
     for the given topics (e.g. skills or gap areas from the job description)."""
@@ -43,25 +85,6 @@ def retrieve_interview_questions(topics: list[str]) -> list[str]:
 
 
 TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "score_keyword_coverage",
-            "description": (
-                "Deterministically compute what percentage of the job description's "
-                "key terms appear in the resume. Use this to ground match_score instead "
-                "of guessing a number."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "resume_text": {"type": "string"},
-                    "job_description": {"type": "string"},
-                },
-                "required": ["resume_text", "job_description"],
-            },
-        },
-    },
     {
         "type": "function",
         "function": {
@@ -88,6 +111,7 @@ TOOLS = [
 ]
 
 TOOL_FUNCTIONS = {
-    "score_keyword_coverage": score_keyword_coverage,
-    "retrieve_interview_questions": retrieve_interview_questions,
+    "retrieve_interview_questions": lambda arguments: retrieve_interview_questions(
+        validate_retrieval_topics(arguments)
+    ),
 }

@@ -22,6 +22,19 @@ MODEL_NAME = os.getenv("MODEL_NAME", "groq/openai/gpt-oss-120b")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini/gemini-embedding-001")
 
+# Explicit generation/transport limits for every LLM call (not env-driven on
+# purpose: they're part of the app's tested behavior, not deployment config).
+# Low temperature reduces run-to-run variation; it does not make output
+# deterministic. MAX_OUTPUT_TOKENS bounds cost per call - reasoning models
+# (e.g. gpt-oss) spend part of it on hidden reasoning, so it's generous.
+LLM_TEMPERATURE = 0.2
+LLM_MAX_OUTPUT_TOKENS = 4096
+LLM_TIMEOUT_SECONDS = 45
+EMBEDDING_TIMEOUT_SECONDS = 20
+# Extra attempts after a transient failure (timeout, connection error, 5xx).
+# Rate-limit and configuration errors are never retried.
+LLM_TRANSIENT_RETRIES = 1
+
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")
 LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com")

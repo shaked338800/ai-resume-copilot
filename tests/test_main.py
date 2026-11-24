@@ -323,3 +323,93 @@ def test_rate_limit_blocks_excessive_requests_from_same_client(monkeypatch):
     blocked_response = client.post("/analyze", json=payload)
 
     assert blocked_response.status_code == 429
+
+
+# --- Phase 2A: extracted-text limit and additive response fields ---------------
+
+
+def _fake_result(**overrides):
+    fields = dict(
+        match_score=50,
+        summary="A reasonably detailed summary of fit.",
+        strengths=["Python"],
+        gaps=[],
+        resume_improvement_suggestions=[],
+        tailored_bullet_points=[],
+        interview_questions=[],
+        recommended_keywords=[],
+    )
+    fields.update(overrides)
+    return main_module.ResumeAnalysisResult(**fields)
+
+
+def test_upload_rejects_extracted_text_over_resume_limit(monkeypatch):
+    called = []
+    monkeypatch.setattr(
+        main_module, "extract_text_from_pdf", lambda data: "x" * (main_module.MAX_RESUME_TEXT_LENGTH + 1)
+    )
+    monkeypatch.setattr(main_module, "analyze_resume", lambda *a: called.append(a))
+
+    response = client.post(
+        "/analyze/upload",
+        files={"resume_pdf": ("resume.pdf", _build_minimal_pdf("x"), "application/pdf")},
+        data={"job_description": "some job description"},
+    )
+
+    assert response.status_code == 422
+    assert "too much text" in response.json()["detail"]
+    assert "20,000" in response.json()["detail"]
+    assert called == []  # no AI call for oversized documents
+
+
+def test_upload_accepts_extracted_text_at_resume_limit(monkeypatch):
+    monkeypatch.setattr(
+        main_module, "extract_text_from_pdf", lambda data: "x" * main_module.MAX_RESUME_TEXT_LENGTH
+    )
+    monkeypatch.setattr(main_module, "analyze_resume", lambda *a: _fake_result())
+
+    response = client.post(
+        "/analyze/upload",
+        files={"resume_pdf": ("resume.pdf", _build_minimal_pdf("x"), "application/pdf")},
+        data={"job_description": "some job description"},
+    )
+
+    assert response.status_code == 200
+
+
+def test_pasted_text_endpoint_uses_same_limit():
+    at_limit = client.post(
+        "/analyze",
+        json={"resume_text": "x" * (main_module.MAX_RESUME_TEXT_LENGTH + 1), "job_description": "jd"},
+    )
+    assert at_limit.status_code == 422
+
+
+def test_response_keeps_original_fields_and_adds_new_ones(monkeypatch):
+    monkeypatch.setattr(
+        main_module,
+        "analyze_resume",
+        lambda *a: _fake_result(
+            tailored_bullet_points=["Built FastAPI services."],
+            tailored_bullet_details=[
+                {"bullet": "Built FastAPI services.", "evidence": "Built FastAPI microservices"}
+            ],
+            removed_unsupported_items=2,
+            prompt_injection_suspected=True,
+        ),
+    )
+
+    body = client.post(
+        "/analyze", json={"resume_text": "some resume", "job_description": "some jd"}
+    ).json()
+
+    # Existing frontend contract: same keys, bullets still plain strings.
+    for key in (
+        "match_score", "summary", "strengths", "gaps", "resume_improvement_suggestions",
+        "tailored_bullet_points", "interview_questions", "recommended_keywords",
+    ):
+        assert key in body
+    assert body["tailored_bullet_points"] == ["Built FastAPI services."]
+    assert body["tailored_bullet_details"][0]["evidence"] == "Built FastAPI microservices"
+    assert body["removed_unsupported_items"] == 2
+    assert body["prompt_injection_suspected"] is True

@@ -10,7 +10,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import config
-from app.schemas import MAX_JOB_DESCRIPTION_LENGTH, ResumeAnalysisRequest, ResumeAnalysisResponse
+from app.schemas import (
+    MAX_JOB_DESCRIPTION_LENGTH,
+    MAX_RESUME_TEXT_LENGTH,
+    ResumeAnalysisRequest,
+    ResumeAnalysisResponse,
+    ResumeAnalysisResult,
+)
 from app.security_utils import redact_secrets, truncate
 from app.services.ai_service import analyze_resume
 from app.services.pdf_service import extract_text_from_pdf
@@ -178,22 +184,22 @@ def health() -> dict:
 
 @app.post(
     "/analyze",
-    response_model=ResumeAnalysisResponse,
+    response_model=ResumeAnalysisResult,
     dependencies=[Depends(enforce_rate_limit)],
 )
-def analyze(request: ResumeAnalysisRequest) -> ResumeAnalysisResponse:
+def analyze(request: ResumeAnalysisRequest) -> ResumeAnalysisResult:
     return _run_analysis(request.resume_text, request.job_description, "/analyze")
 
 
 @app.post(
     "/analyze/upload",
-    response_model=ResumeAnalysisResponse,
+    response_model=ResumeAnalysisResult,
     dependencies=[Depends(enforce_rate_limit)],
 )
 def analyze_upload(
     resume_pdf: UploadFile = File(...),
     job_description: str = Form(..., min_length=1, max_length=MAX_JOB_DESCRIPTION_LENGTH),
-) -> ResumeAnalysisResponse:
+) -> ResumeAnalysisResult:
     file_bytes = resume_pdf.file.read(MAX_UPLOAD_BYTES + 1)
     if len(file_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(
@@ -216,5 +222,17 @@ def analyze_upload(
             status_code=422,
             detail="Could not read the uploaded PDF. Make sure it's a valid, non-corrupted PDF file.",
         ) from exc
+
+    # Same limit as the pasted-text endpoint (ResumeAnalysisRequest), applied
+    # to the extracted text: bounds cost and avoids provider "request too
+    # large" failures for very long documents.
+    if len(resume_text) > MAX_RESUME_TEXT_LENGTH:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"The resume PDF contains too much text ({len(resume_text):,} characters; "
+                f"the maximum is {MAX_RESUME_TEXT_LENGTH:,}). Please upload a shorter resume."
+            ),
+        )
 
     return _run_analysis(resume_text, job_description, "/analyze/upload")
