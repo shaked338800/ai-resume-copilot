@@ -8,12 +8,24 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app import config
 from app.schemas import MAX_JOB_DESCRIPTION_LENGTH, ResumeAnalysisRequest, ResumeAnalysisResponse
 from app.security_utils import redact_secrets
 from app.services.ai_service import analyze_resume
 from app.services.pdf_service import extract_text_from_pdf
 
 logger = logging.getLogger(__name__)
+
+# Logged through uvicorn's logger so it shows in the server console by default:
+# makes a missing/misspelled MODEL_NAME (silently falling back to the default)
+# visible at startup. Model names only - never key values.
+logging.getLogger("uvicorn.error").info(
+    "AI config: chat model=%s, embedding model=%s, GROQ_API_KEY set=%s, GEMINI_API_KEY set=%s",
+    config.MODEL_NAME,
+    config.EMBEDDING_MODEL,
+    bool(config.GROQ_API_KEY),
+    bool(config.GEMINI_API_KEY),
+)
 
 app = FastAPI(title="AI Resume Copilot", version="0.1.0")
 

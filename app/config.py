@@ -14,7 +14,9 @@ load_dotenv()
 # on the "groq/" / "gemini/" model prefix, so nothing else needs to change to
 # swap providers - just these two values.
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-MODEL_NAME = os.getenv("MODEL_NAME", "groq/llama-3.3-70b-versatile")
+# groq/llama-3.3-70b-versatile was retired by Groq; gpt-oss-120b supports tool
+# calling and fits the free tier's per-minute output-token limit.
+MODEL_NAME = os.getenv("MODEL_NAME", "groq/openai/gpt-oss-120b")
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini/gemini-embedding-001")

@@ -97,7 +97,7 @@ Validated JSON response back to the client
 |---|---|
 | Backend | Python, FastAPI, Pydantic, Uvicorn |
 | Frontend | React, Vite, plain CSS (no UI library, no Tailwind) |
-| AI | LiteLLM, Groq (`llama-3.3-70b-versatile`), Gemini (`gemini-embedding-001` embeddings), Langfuse (optional tracing) |
+| AI | LiteLLM, Groq (`openai/gpt-oss-120b`), Gemini (`gemini-embedding-001` embeddings), Langfuse (optional tracing) |
 | Testing | pytest, with the LLM and embedding calls mocked so the suite runs without API keys |
 | Infrastructure | `python-dotenv` for config. No database, no auth, no Docker yet (see Future Improvements) |
 
@@ -233,7 +233,7 @@ Backend (`.env`, see `.env.example`):
 | Variable | Required | Default | What it's for |
 |---|---|---|---|
 | `GROQ_API_KEY` | Yes | — | API key for chat/tool-calling completions. Free tier at [console.groq.com](https://console.groq.com/) |
-| `MODEL_NAME` | No | `groq/llama-3.3-70b-versatile` | Any [LiteLLM model string](https://docs.litellm.ai/docs/providers) — swapping providers is just this plus the matching API key |
+| `MODEL_NAME` | No | `groq/openai/gpt-oss-120b` | Any [LiteLLM model string](https://docs.litellm.ai/docs/providers) — swapping providers is just this plus the matching API key |
 | `GEMINI_API_KEY` | Yes | — | API key for embeddings (used by the RAG retriever). Free tier at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | `EMBEDDING_MODEL` | No | `gemini/gemini-embedding-001` | Embedding model used by the RAG retriever |
 | `LANGFUSE_PUBLIC_KEY` | No | empty | Enables Langfuse tracing when set together with the secret key |
