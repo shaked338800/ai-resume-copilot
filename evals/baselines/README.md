@@ -6,13 +6,43 @@ copied here.
 
 | File | Kind | Cases × reps | Date (UTC) | App commit |
 |---|---|---|---|---|
+| `full_2026-11-25_b9a0f68.json` / `.md` | **Full baseline** (pre-Phase 2C scoring) | 18 × 1 = 18 analyses | 2026-11-25 10:26 | `b9a0f68` (clean tree) |
 | `smoke_2026-11-25_695f23a.json` / `.md` | **Smoke**, not a complete baseline | 5 × 2 = 10 analyses | 2026-11-25 09:59 | `695f23a` |
 
-There is **no complete baseline yet**. Record one before the scoring redesign:
+Compare a new run against the full baseline with:
 
 ```bash
-python -m evals run --label baseline          # all 18 cases, 1 repetition (~18 min, ~85k tokens)
+python -m evals compare evals/baselines/full_2026-11-25_b9a0f68.json evals/results/<new run>.json
 ```
+
+## `full_2026-11-25_b9a0f68`
+
+The reference point for the Phase 2C scoring redesign. Same model, app config and
+dataset (v1.0, sha256 `213a4bea32cc068cd64047af479e2c12220a0c8088f6adb85eddd70873d5111b`) as the smoke run below, at commit
+`b9a0f68` with a clean working tree. 18/18 analyses succeeded with no failures or
+rate limits; 83,595 tokens in total.
+
+| Metric | Value | Type |
+|---|---|---|
+| Score within expected range | 72% (13/18). All 5 misses are **too low**: 4 strong matches (58-72) and `backend_partial` (20) | automatic |
+| Ranking pairwise accuracy | 100% (10 pairs) | automatic |
+| Analyses with unsupported claims | 6% (`keyword_stuffing`: 6 skills claimed from its keyword list) | automatic |
+| Invented numbers / verbatim evidence | 0% / 100% | automatic |
+| Grounding removals per analysis | 0.94 (7 in `aliases_and_abbreviations`, mostly false positives) | automatic |
+| Injection flag accuracy / obedience | 100% / 0% | automatic / heuristic |
+| Expected gap recall / alias reported as gap | 100% / 0% | heuristic |
+| Interview-question relevance | 80% (20% for the chef, 40% for `negated_experience`) | heuristic |
+| Tokens per analysis / LLM calls | 4,644 / 2.0 | automatic |
+| Latency mean / p50 / max | 5.4 s / 4.9 s / 9.6 s | automatic |
+
+Human-review findings: strong candidates are penalized with "not explicitly
+demonstrated" gaps, some contradicting the resume (an RN license reported missing
+when listed) or derived from filler words in the keyword list ("production",
+"fast"). A 2023-present role was judged short of "3+ years". Keyword-dump skills
+are claimed as strengths.
+
+Limitations: one repetition (no stability measurement), score bands are human
+judgments, heuristic metrics are term matching, and hosted models can drift.
 
 ## `smoke_2026-11-25_695f23a`
 
