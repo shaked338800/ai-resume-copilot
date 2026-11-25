@@ -1,0 +1,146 @@
+"""CLI for the evaluation framework. Run from the repository root:
+
+    python -m evals list
+    python -m evals run --cases backend_strong,keyword_stuffing --repetitions 2
+    python -m evals run --category prompt_injection_resume
+    python -m evals run                      # whole dataset, 1 repetition
+    python -m evals report evals/results/<run>.json
+    python -m evals compare evals/results/<baseline>.json evals/results/<candidate>.json
+
+`run` makes real (free-tier) API calls; everything else is offline.
+"""
+import argparse
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+from evals.dataset import load_dataset
+from evals.report import compare_runs, render_summary
+
+DEFAULT_OUT_DIR = Path(__file__).resolve().parent / "results"
+
+
+def _load(path: str) -> dict:
+    return json.loads(Path(path).read_text())
+
+
+def cmd_list(args) -> int:
+    dataset = load_dataset()
+    print(f"Dataset v{dataset.version}: {len(dataset.cases)} cases\n")
+    for case in dataset.cases:
+        low, high = case.expected.score_range
+        print(f"  {case.id:34} {case.category:34} expected {low}-{high}")
+    return 0
+
+
+def cmd_run(args) -> int:
+    from evals.checks import summarize_run
+    from evals.runner import TokenPacer, build_meta, run_cases
+
+    dataset = load_dataset()
+    case_ids = [c.strip() for c in args.cases.split(",")] if args.cases else None
+    try:
+        cases = dataset.select(case_ids, args.category)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if not cases:
+        print("error: no cases selected", file=sys.stderr)
+        return 2
+
+    settings = {
+        "tpm_budget": args.tpm_budget,
+        "estimated_tokens_per_analysis": args.estimated_tokens,
+        "max_rate_limit_retries": args.max_rate_limit_retries,
+    }
+    print(
+        f"Running {len(cases)} case(s) x {args.repetitions} repetition(s) "
+        f"= {len(cases) * args.repetitions} analyses. Paced to {args.tpm_budget} tokens/minute."
+    )
+    pacer = TokenPacer(budget=args.tpm_budget, estimate=args.estimated_tokens)
+    attempts, aborted = run_cases(
+        cases,
+        repetitions=args.repetitions,
+        pacer=pacer,
+        max_rate_limit_retries=args.max_rate_limit_retries,
+    )
+    run = {
+        "meta": build_meta(dataset, cases, args.repetitions, settings, args.label),
+        "aborted": aborted,
+        "attempts": attempts,
+        "summary": summarize_run(cases, attempts),
+    }
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    commit = (run["meta"].get("git_commit") or "nogit")[:7]
+    stem = f"{stamp}_{commit}" + (f"_{args.label}" if args.label else "")
+    json_path, md_path = out_dir / f"{stem}.json", out_dir / f"{stem}.md"
+    json_path.write_text(json.dumps(run, indent=2))
+    md_path.write_text(render_summary(run))
+    print(f"\nResults: {json_path}\nSummary: {md_path}")
+    if aborted:
+        print(f"Run aborted early: {aborted}", file=sys.stderr)
+    return 0
+
+
+def cmd_report(args) -> int:
+    print(render_summary(_load(args.results)))
+    return 0
+
+
+def cmd_compare(args) -> int:
+    markdown = compare_runs(_load(args.baseline), _load(args.candidate))
+    if args.out:
+        Path(args.out).write_text(markdown)
+        print(f"Comparison written to {args.out}")
+    else:
+        print(markdown)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m evals", description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("list", help="list dataset cases").set_defaults(func=cmd_list)
+
+    run = sub.add_parser("run", help="run cases against the live pipeline (uses API quota)")
+    run.add_argument("--cases", help="comma-separated case ids (default: all)")
+    run.add_argument("--category", help="only cases in this category")
+    run.add_argument("--repetitions", type=int, default=1, help="runs per case (default 1)")
+    run.add_argument("--label", help="short name included in result file names")
+    run.add_argument("--tpm-budget", type=int, default=7500, help="tokens/minute to stay under (default 7500)")
+    run.add_argument(
+        "--estimated-tokens", type=int, default=6500, help="expected tokens per analysis (default 6500)"
+    )
+    run.add_argument(
+        "--max-rate-limit-retries", type=int, default=1, help="retries after a per-minute rate limit"
+    )
+    run.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
+    run.set_defaults(func=cmd_run)
+
+    report = sub.add_parser("report", help="print the Markdown summary for a results file")
+    report.add_argument("results")
+    report.set_defaults(func=cmd_report)
+
+    compare = sub.add_parser("compare", help="compare two results files")
+    compare.add_argument("baseline")
+    compare.add_argument("candidate")
+    compare.add_argument("--out", help="write the comparison to this file")
+    compare.set_defaults(func=cmd_compare)
+    return parser
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    if getattr(args, "repetitions", 1) < 1:
+        print("error: --repetitions must be at least 1", file=sys.stderr)
+        return 2
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

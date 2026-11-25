@@ -130,6 +130,8 @@ app/
     resume_analysis_prompt.py   the system/user prompt sent to the model
   data/
     interview_questions.json    the RAG corpus
+evals/                          evaluation framework: synthetic dataset, metrics,
+                                 runner and reports (see evals/README.md)
 tests/                          pytest suite: one file per service module above,
                                  plus test_main.py for the HTTP-level error handling
                                  (rate limits, etc.) in main.py
@@ -190,7 +192,7 @@ LiteLLM's provider abstraction is real but leaky — it standardizes the request
 
 Things I'd add next, in rough order of what actually matters:
 
-- **Better evaluation** — right now correctness is "I tried it and it looked right." A small eval set with expected properties (does the score correlate with keyword coverage, are interview questions actually relevant) would catch regressions when I change the prompt.
+- **Scoring redesign, measured against the eval baseline** — the evaluation framework in [`evals/`](evals/README.md) now measures score consistency, ranking, unsupported claims, injection resistance and cost on 18 synthetic cases. The next step is to redesign scoring and show the before/after with it.
 - **Multiple provider routing** — automatic fallback to a second provider if the primary one is rate-limited, instead of just surfacing a clean error.
 - **Conversation history** — right now every request is stateless; there's no way to ask a follow-up about a previous analysis.
 - **Docker** — there's no container yet; it's just a local venv and `npm run dev`.
@@ -223,6 +225,13 @@ Run the tests (no API keys needed — the LLM and embedding calls are mocked):
 
 ```powershell
 pytest
+```
+
+Run the evaluation suite (uses real API quota, paced for Groq's free tier; see [evals/README.md](evals/README.md)):
+
+```bash
+python -m evals list
+python -m evals run --cases backend_strong,backend_weak --repetitions 2
 ```
 
 **Frontend** (in a second terminal, with the backend already running)
