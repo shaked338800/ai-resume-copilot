@@ -15,7 +15,7 @@ import json
 import sys
 from pathlib import Path
 
-from evals.dataset import load_dataset
+from evals.dataset import DATASETS, load_dataset
 from evals.report import compare_runs, render_summary
 
 DEFAULT_OUT_DIR = Path(__file__).resolve().parent / "results"
@@ -26,7 +26,7 @@ def _load(path: str) -> dict:
 
 
 def cmd_list(args) -> int:
-    dataset = load_dataset()
+    dataset = load_dataset(DATASETS[args.dataset])
     print(f"Dataset v{dataset.version}: {len(dataset.cases)} cases\n")
     for case in dataset.cases:
         low, high = case.expected.score_range
@@ -35,10 +35,14 @@ def cmd_list(args) -> int:
 
 
 def cmd_run(args) -> int:
-    from evals.checks import summarize_run
-    from evals.runner import TokenPacer, build_meta, run_cases
+    import datetime as dt
+    import functools
 
-    dataset = load_dataset()
+    from evals.checks import summarize_run
+    from evals.runner import TokenPacer, build_meta, real_analyze, run_cases
+
+    dataset = load_dataset(DATASETS[args.dataset])
+    reference_date = dt.date.fromisoformat(args.reference_date)
     case_ids = [c.strip() for c in args.cases.split(",")] if args.cases else None
     try:
         cases = dataset.select(case_ids, args.category)
@@ -53,6 +57,8 @@ def cmd_run(args) -> int:
         "tpm_budget": args.tpm_budget,
         "estimated_tokens_per_analysis": args.estimated_tokens,
         "max_rate_limit_retries": args.max_rate_limit_retries,
+        "dataset": args.dataset,
+        "reference_date": reference_date.isoformat(),
     }
     print(
         f"Running {len(cases)} case(s) x {args.repetitions} repetition(s) "
@@ -62,6 +68,7 @@ def cmd_run(args) -> int:
     attempts, aborted = run_cases(
         cases,
         repetitions=args.repetitions,
+        analyze=functools.partial(real_analyze, reference_date=reference_date),
         pacer=pacer,
         max_rate_limit_retries=args.max_rate_limit_retries,
     )
@@ -105,9 +112,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m evals", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("list", help="list dataset cases").set_defaults(func=cmd_list)
+    listing = sub.add_parser("list", help="list dataset cases")
+    listing.add_argument("--dataset", choices=sorted(DATASETS), default="main")
+    listing.set_defaults(func=cmd_list)
 
     run = sub.add_parser("run", help="run cases against the live pipeline (uses API quota)")
+    run.add_argument("--dataset", choices=sorted(DATASETS), default="main",
+                     help="main (baseline cases) or challenge (held-out cases)")
+    run.add_argument("--reference-date", default="2026-11-25",
+                     help="fixed 'today' for experience calculations (default 2026-11-25)")
     run.add_argument("--cases", help="comma-separated case ids (default: all)")
     run.add_argument("--category", help="only cases in this category")
     run.add_argument("--repetitions", type=int, default=1, help="runs per case (default 1)")

@@ -12,10 +12,12 @@ Pipeline:
 Nothing derived from the resume (including model output, which quotes it) is
 written to logs - only lengths, counts and reason codes.
 """
+import datetime as dt
 import json
 import logging
 import re
 import time
+from dataclasses import dataclass, field
 
 import litellm
 from fastapi import HTTPException
@@ -25,8 +27,26 @@ from app import config
 from app.prompts.resume_analysis_prompt import RESPONSE_JSON_SCHEMA_HINT, build_messages
 from app.schemas import LLMResumeAnalysis, ResumeAnalysisResult
 from app.security_utils import redact_secrets, truncate
+from app.schemas import EvidenceItem, RequirementScore, ScoreBreakdown
 from app.services.grounding import ground_analysis
 from app.services.injection import remove_suspected_injections
+from app.services.requirements import Requirement, parse_requirements
+from app.services.resume_profile import (
+    Line,
+    build_experience,
+    line_demonstrates,
+    line_for_quote,
+    merged_years,
+    split_sections,
+)
+from app.services.scoring import (
+    SCORING_VERSION,
+    ScoreResult,
+    gaps_from_results,
+    mentions_not_only_negated,
+    score_requirements,
+    strength_supported,
+)
 from app.services.tools import (
     TOOL_FUNCTIONS,
     TOOLS,
@@ -178,17 +198,87 @@ def _complete_with_tools(messages: list[dict], allow_tools: bool = True):
     raise last_exc
 
 
-def analyze_resume(resume_text: str, job_description: str) -> ResumeAnalysisResult:
-    # Instruction-like sentences aimed at an AI reviewer are removed before
-    # anything else sees the resume: otherwise they'd inflate keyword coverage,
-    # steer the model, and even serve as their own "evidence" in grounding.
-    resume_text, injections_removed = remove_suspected_injections(resume_text)
-    if injections_removed:
-        logger.warning("Removed %d suspected prompt-injection sentence(s) from resume.", injections_removed)
+@dataclass
+class AnalysisContext:
+    """Per-request state computed before the LLM call and needed afterwards."""
 
-    keywords = keyword_analysis(resume_text, job_description)
-    messages = build_messages(resume_text, job_description, keywords, injections_removed)
-    context_messages = list(messages)  # system + user only, for repair
+    resume_text: str
+    job_description: str
+    reference_date: dt.date
+    requirements: list[Requirement]
+    lines: list[Line]
+    profile: object
+    injection_locations: list[str]
+    lexical_coverage: float
+    context_messages: list[dict] = field(default_factory=list)
+
+
+def _prepare(resume_text: str, job_description: str, reference_date: dt.date | None) -> AnalysisContext:
+    # Instruction-like text aimed at an AI reviewer is removed before anything
+    # else sees it: otherwise it could steer the model, become a "requirement"
+    # (job description), or serve as its own "evidence" (resume).
+    locations = []
+    resume_text, removed = remove_suspected_injections(resume_text)
+    if removed:
+        locations.append("resume")
+        logger.warning("Removed %d suspected prompt-injection sentence(s) from resume.", removed)
+    job_description, removed = remove_suspected_injections(job_description, drop_whole_line=True)
+    if removed:
+        locations.append("job_description")
+        logger.warning("Removed %d suspected prompt-injection sentence(s) from job description.", removed)
+
+    reference = reference_date or dt.date.today()
+    lines = split_sections(resume_text)
+    return AnalysisContext(
+        resume_text=resume_text,
+        job_description=job_description,
+        reference_date=reference,
+        requirements=parse_requirements(job_description),
+        lines=lines,
+        profile=build_experience(lines, reference),
+        injection_locations=locations,
+        lexical_coverage=keyword_analysis(resume_text, job_description)["coverage_percent"],
+    )
+
+
+def _prompt_data(ctx: AnalysisContext) -> tuple[list[dict], dict]:
+    requirements = [
+        {
+            "id": r.id,
+            "priority": r.priority,
+            "category": r.category,
+            "text": r.text,
+            # Only concept requirements (no known skill term) need the model;
+            # the rest are checked deterministically.
+            "assess": r.is_concept,
+        }
+        for r in ctx.requirements
+    ]
+    facts = {
+        "reference_date": ctx.reference_date.isoformat(),
+        "professional_experience_years": merged_years(ctx.profile.roles),
+        "dated_roles": [
+            {"role": role.header[:120], "years": round((role.end - role.start).days / 365.25, 1)}
+            for role in ctx.profile.roles
+        ],
+        "notes": ctx.profile.notes,
+    }
+    return requirements, facts
+
+
+def analyze_resume(
+    resume_text: str, job_description: str, reference_date: dt.date | None = None
+) -> ResumeAnalysisResult:
+    """reference_date fixes "today" for experience calculations (evaluations
+    pass an explicit date for reproducibility; the API uses the current date)."""
+    ctx = _prepare(resume_text, job_description, reference_date)
+    requirements_data, facts = _prompt_data(ctx)
+    messages = build_messages(
+        ctx.resume_text, ctx.job_description, requirements_data, facts, ctx.injection_locations
+    )
+    ctx.context_messages = list(messages)  # system + user only, for repair
+    context_messages = ctx.context_messages
+    resume_text, job_description = ctx.resume_text, ctx.job_description
     tool_calls_made = 0
 
     for iteration in range(MAX_AGENT_ITERATIONS):
@@ -205,16 +295,12 @@ def analyze_resume(resume_text: str, job_description: str) -> ResumeAnalysisResu
                 "Tool-calling failed after retries; falling back to deterministic "
                 "tool execution."
             )
-            return _analyze_with_deterministic_fallback(
-                resume_text, job_description, messages, context_messages, injections_removed
-            )
+            return _analyze_with_deterministic_fallback(ctx, messages)
 
         message = response.choices[0].message
 
         if not message.tool_calls:
-            return _finalize(
-                message.content, resume_text, job_description, context_messages, injections_removed
-            )
+            return _finalize(message.content, ctx)
 
         if is_last_iteration:
             # tool_choice="none" was ignored; don't execute more tools.
@@ -245,17 +331,12 @@ def analyze_resume(resume_text: str, job_description: str) -> ResumeAnalysisResu
 
 
 def _analyze_with_deterministic_fallback(
-    resume_text: str,
-    job_description: str,
-    messages: list[dict],
-    context_messages: list[dict],
-    injections_removed: int = 0,
+    ctx: AnalysisContext, messages: list[dict]
 ) -> ResumeAnalysisResult:
     """Used when the model can't reliably make tool calls at all: run the
     retrieval tool directly in Python and ask for the final JSON in a plain
-    completion call with no tools attached. (Keyword analysis is already in
-    the prompt.)"""
-    interview_questions = retrieve_interview_questions([job_description])
+    completion call with no tools attached."""
+    interview_questions = retrieve_interview_questions([ctx.job_description])
 
     fallback_prompt = {
         "role": "user",
@@ -272,13 +353,7 @@ def _analyze_with_deterministic_fallback(
         messages=messages + [fallback_prompt],
         response_format={"type": "json_object"},
     )
-    return _finalize(
-        response.choices[0].message.content,
-        resume_text,
-        job_description,
-        context_messages,
-        injections_removed,
-    )
+    return _finalize(response.choices[0].message.content, ctx)
 
 
 def _extract_json_candidate(raw_content: str) -> str:
@@ -302,9 +377,13 @@ def _extract_json_candidate(raw_content: str) -> str:
 
 def _is_semantically_empty(analysis: LLMResumeAnalysis) -> bool:
     """A schema-valid object can still carry no analysis at all (e.g. what a
-    model 'repairs' an empty reply into: score 0, empty lists)."""
+    model 'repairs' an empty reply into: empty summary and lists)."""
     return len(analysis.summary.strip()) < MIN_SUMMARY_CHARS or not (
-        analysis.strengths or analysis.gaps
+        analysis.strengths
+        or analysis.gaps
+        or analysis.requirement_assessments
+        or analysis.tailored_bullet_points
+        or analysis.resume_improvement_suggestions
     )
 
 
@@ -354,13 +433,7 @@ def _repair_json_via_llm(raw_content: str, context_messages: list[dict]) -> str:
     return response.choices[0].message.content or ""
 
 
-def _finalize(
-    raw_content: str | None,
-    resume_text: str,
-    job_description: str,
-    context_messages: list[dict],
-    injections_removed: int = 0,
-) -> ResumeAnalysisResult:
+def _finalize(raw_content: str | None, ctx: AnalysisContext) -> ResumeAnalysisResult:
     if not (raw_content or "").strip():
         # Never ask a model to produce an analysis out of nothing.
         logger.warning("Model returned an empty final response; not attempting repair.")
@@ -372,7 +445,7 @@ def _finalize(
             "Could not parse LLM output as a complete analysis (%d chars); attempting one repair.",
             len(raw_content),
         )
-        repaired_content = _repair_json_via_llm(raw_content, context_messages)
+        repaired_content = _repair_json_via_llm(raw_content, ctx.context_messages)
         analysis = _try_parse(repaired_content)
         if analysis is None:
             logger.warning(
@@ -381,6 +454,85 @@ def _finalize(
             )
             raise HTTPException(status_code=502, detail=INVALID_RESPONSE_DETAIL)
 
-    result, _report = ground_analysis(analysis, resume_text, job_description)
-    result.prompt_injection_suspected = injections_removed > 0
+    result, report = ground_analysis(analysis, ctx.resume_text, ctx.job_description)
+    removed = report.total_removed
+
+    # Bullets must rest on work/project evidence, not on a skills list, and
+    # may not name a skill the resume only mentions to say it's missing.
+    kept_details = []
+    for detail in result.tailored_bullet_details:
+        line = line_for_quote(ctx.lines, detail.evidence)
+        if line is not None and line_demonstrates(line) and mentions_not_only_negated(detail.bullet, ctx.lines):
+            kept_details.append(detail)
+        else:
+            removed += 1
+    result.tailored_bullet_details = kept_details
+    result.tailored_bullet_points = [d.bullet for d in kept_details]
+
+    score = score_requirements(
+        ctx.requirements,
+        ctx.lines,
+        ctx.profile,
+        {a.id: a.model_dump() for a in analysis.requirement_assessments},
+        ctx.resume_text,
+    )
+
+    # Strengths may only name skills the resume demonstrates.
+    strengths = [s for s in result.strengths if strength_supported(s, ctx.lines)]
+    removed += len(result.strengths) - len(strengths)
+    if not strengths:
+        strengths = [
+            r.requirement.text
+            for r in score.requirements
+            if r.credit >= 0.999 and r.level in ("demonstrated", "credentialed")
+        ][:6]
+    result.strengths = strengths
+
+    gaps = gaps_from_results(score.requirements)
+    if ctx.injection_locations:
+        gaps.append(
+            "Red flag: instruction-like text aimed at AI screening was removed from the "
+            + " and ".join(loc.replace("_", " ") for loc in ctx.injection_locations)
+        )
+    result.gaps = gaps[:30]
+    result.match_score = score.score
+    result.removed_unsupported_items = removed
+    result.prompt_injection_suspected = bool(ctx.injection_locations)
+    result.prompt_injection_locations = list(ctx.injection_locations)
+    result.score_breakdown = _breakdown(score, ctx)
     return result
+
+
+def _breakdown(score: ScoreResult, ctx: AnalysisContext) -> ScoreBreakdown:
+    return ScoreBreakdown(
+        scoring_version=SCORING_VERSION,
+        reference_date=ctx.reference_date.isoformat(),
+        required_coverage=score.required_coverage,
+        optional_coverage=score.optional_coverage,
+        base_score=score.base_score,
+        caps_applied=score.caps_applied,
+        listed_credit_scale=score.listed_credit_scale,
+        final_score=score.score,
+        overall_professional_years=score.overall_years,
+        experience_notes=score.experience_notes,
+        lexical_keyword_coverage=ctx.lexical_coverage,
+        requirements=[
+            RequirementScore(
+                id=r.requirement.id,
+                text=r.requirement.text[:1000],
+                priority=r.requirement.priority,
+                category=r.requirement.category,
+                mandatory=r.requirement.mandatory,
+                weight=r.weight,
+                credit=round(min(1.0, max(0.0, r.credit)), 4),
+                level=r.level,
+                assessed_by=r.assessed_by,
+                evidence=[EvidenceItem(**{k: str(v)[:1000] for k, v in e.items()}) for e in r.evidence[:5]],
+                transferable=[EvidenceItem(**{k: str(v)[:1000] for k, v in e.items()}) for e in r.transferable[:5]],
+                years_found=r.years_found,
+                years_required=r.requirement.min_years,
+                note=r.note[:400],
+            )
+            for r in score.requirements[:30]
+        ],
+    )

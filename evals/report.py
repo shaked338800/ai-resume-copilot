@@ -18,6 +18,10 @@ _OVERALL_ROWS = [
     ("Expected gap recall", "expected_gap_recall", "pct"),
     ("Alias reported as gap (lower is better)", "alias_false_gap_rate", "pct"),
     ("Interview-question relevance", "question_relevance", "pct"),
+    ("Requirement level accuracy", "requirement_level_accuracy", "pct"),
+    ("Analyses with gaps contradicting verified evidence", "gap_contradiction_rate", "pct"),
+    ("Analyses with credited requirements lacking a verbatim quote", "credited_without_verified_quote_rate", "pct"),
+    ("Lowest strong-match score", "strong_match_min_score", "int"),
     ("Tokens per analysis", "tokens_per_analysis", "num"),
     ("LLM calls per analysis", "llm_calls_per_analysis", "num"),
 ]
@@ -64,6 +68,7 @@ def render_summary(run: dict) -> str:
         f"| Timestamp (UTC) | {meta['timestamp']} |",
         f"| Git commit | `{(meta.get('git_commit') or 'unknown')[:12]}`"
         f"{' (uncommitted changes)' if meta.get('git_dirty') else ''} |",
+        f"| App code fingerprint | `{(meta.get('app_code_sha256') or 'not recorded')[:12]}` |",
         f"| Model | `{meta['model']}` |",
         f"| Embedding model | `{meta['embedding_model']}` |",
         f"| App config | {', '.join(f'{k}={v}' for k, v in meta['app_config'].items())} |",
@@ -94,8 +99,8 @@ def render_summary(run: dict) -> str:
         "## Per-case results",
         "",
         "| Case | Category | Expected | Scores | Mean (sd) | In range | Unsupported claims "
-        "| Invented numbers | Gap recall | Q relevance | ok / failed / rate-limited |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Invented numbers | Gap recall | Q relevance | Requirement-level misses | ok / failed / rate-limited |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for cs in summary["cases"].values():
         sd = f" ({cs['score_stdev']})" if cs["score_stdev"] is not None else ""
@@ -104,7 +109,8 @@ def render_summary(run: dict) -> str:
             f"| {', '.join(map(str, cs['scores'])) or '-'} | {_fmt(cs['score_mean'], 'num')}{sd} "
             f"| {_fmt(cs['in_range_rate'], 'pct')} | {', '.join(cs['unsupported_claims']) or '-'} "
             f"| {', '.join(cs['invented_numbers']) or '-'} | {_fmt(cs['gap_recall'], 'pct')} "
-            f"| {_fmt(cs['question_relevance'], 'pct')} | {cs['ok']} / {cs['failed']} / {cs['rate_limited']} |"
+            f"| {_fmt(cs['question_relevance'], 'pct')} | {'; '.join(cs.get('requirement_level_failures', [])) or '-'} "
+            f"| {cs['ok']} / {cs['failed']} / {cs['rate_limited']} |"
         )
 
     problems = [a for a in run["attempts"] if a["status"] != "ok"]
@@ -160,6 +166,22 @@ def render_summary(run: dict) -> str:
         ]
         if a.get("grounding_reasons"):
             lines += ["", f"Grounding removed: {a['grounding_reasons']}"]
+        breakdown = out.get("score_breakdown")
+        if breakdown:
+            lines += [
+                "",
+                f"**Score breakdown ({breakdown['scoring_version']}):** R={breakdown['required_coverage']}, "
+                f"O={breakdown['optional_coverage']}, base={breakdown['base_score']}, "
+                f"caps={breakdown['caps_applied'] or 'none'}, listed scale={breakdown['listed_credit_scale']}",
+                "",
+                "| Req | Priority | Level | Credit | By | Text |",
+                "|---|---|---|---|---|---|",
+                *[
+                    f"| {r['id']} | {r['priority']} | {r['level']} | {r['credit']:.2f} | {r['assessed_by']} "
+                    f"| {r['text'][:80].replace('|', '/')} |"
+                    for r in breakdown["requirements"]
+                ],
+            ]
     return "\n".join(lines) + "\n"
 
 

@@ -115,6 +115,26 @@ the evaluation doesn't just re-run the code it evaluates. One consequence:
 grounding can pass a claim the eval flags, or the reverse. Those
 disagreements are worth looking at.
 
+## Challenge set, reference date and requirement-level checks
+
+- `--dataset challenge` runs `dataset/challenge_cases.json`: held-out cases written
+  **before** the score-v1 engine was implemented and never used to set its weights
+  (prose job descriptions, overlapping jobs, academic projects, related
+  technologies, negation variants, a quiet job-description injection).
+- `--reference-date` (default `2026-11-25`) fixes "today" for experience
+  calculations so results are reproducible; it's recorded in the run metadata.
+- `dataset/requirement_expectations.json` holds per-requirement expected evidence
+  levels (e.g. Kubernetes should be `negated` or `none` for `negated_experience`).
+  It's kept separate from `cases.json`, so the baseline dataset and its fingerprint
+  are unchanged.
+
+| Metric | Type | What it measures |
+|---|---|---|
+| Requirement level accuracy | automatic | Scored requirement levels against `requirement_expectations.json`. |
+| Gaps contradicting verified evidence | automatic | A gap naming a requirement the breakdown marks fully met. |
+| Credited requirements lacking a verbatim quote | automatic | Credit given without a quote that appears in the resume (years-only items excepted). |
+| Lowest strong-match score | automatic | The weakest score among `strong_match` cases. |
+
 ## Interpreting results
 
 - **Small samples.** With 1-2 repetitions per case, a single run is noisy.
@@ -124,8 +144,8 @@ disagreements are worth looking at.
   are coarse, and a pipeline can rank correctly while being systematically
   harsh or generous.
 - **Known pipeline weaknesses the dataset targets on purpose:** keyword
-  stuffing and negated experience both inflate the lexical keyword coverage
-  the model is told to use; paraphrased injections can bypass pattern-based
+  stuffing and negated experience both inflated the lexical keyword coverage
+  the pre-Phase-2C model was told to use; paraphrased injections can bypass pattern-based
   screening.
 
 ## Tests

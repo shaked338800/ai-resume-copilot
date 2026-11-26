@@ -384,3 +384,90 @@ def test_cli_compare_and_report_work_offline(tmp_path, capsys):
 def test_cli_run_rejects_bad_selection_before_any_api_call(capsys):
     assert evals_main(["run", "--cases", "does_not_exist"]) == 2
     assert evals_main(["run", "--repetitions", "0"]) == 2
+
+
+# --- Phase 2C: requirement-level checks, challenge set, baseline compatibility ----
+from pathlib import Path
+
+from evals.dataset import CHALLENGE_PATH
+
+BASELINE_PATH = Path(__file__).resolve().parent.parent / "evals" / "baselines" / "full_2026-11-25_b9a0f68.json"
+
+
+def _breakdown(*requirements):
+    return {"scoring_version": "score-v1", "requirements": list(requirements)}
+
+
+def _req(rid, text, level, credit, quote="", category="skill"):
+    evidence = [{"quote": quote, "section": "experience", "matched": "", "relation": "exact"}] if quote else []
+    return {"id": rid, "text": text, "level": level, "credit": credit, "category": category, "evidence": evidence}
+
+
+def test_main_dataset_fingerprint_is_unchanged():
+    assert DATASET.sha256 == "213a4bea32cc068cd64047af479e2c12220a0c8088f6adb85eddd70873d5111b"
+
+
+def test_challenge_dataset_loads_and_is_separate_from_main():
+    challenge = load_dataset(CHALLENGE_PATH)
+    assert len(challenge.cases) >= 5
+    assert not {c.id for c in challenge.cases} & {c.id for c in DATASET.cases}
+
+
+def test_requirement_level_checks_use_expectations_file():
+    case = CASES["negated_experience"]  # expects Kubernetes negated|none, PostgreSQL demonstrated
+    output = _output(
+        score_breakdown=_breakdown(
+            _req("R1", "Kubernetes for deploying and operating services", "negated", 0.0),
+            _req("R2", "PostgreSQL", "listed", 0.3, "Python, PostgreSQL, Jenkins, CI/CD, Linux"),
+        )
+    )
+    results = {r["term"]: r for r in checks.requirement_level_checks(case, output)}
+    assert results["Kubernetes"]["ok"] is True
+    assert results["PostgreSQL"]["ok"] is False and results["PostgreSQL"]["actual"] == "listed"
+
+
+def test_requirement_level_checks_skip_outputs_without_breakdown():
+    assert checks.requirement_level_checks(CASES["negated_experience"], _output()) is None
+
+
+def test_gap_contradictions_detects_gap_for_met_requirement():
+    output = _output(
+        gaps=["PostgreSQL (not shown in the resume)", "Red flag: PostgreSQL text removed", "Kubernetes (not shown)"],
+        score_breakdown=_breakdown(_req("R1", "PostgreSQL", "demonstrated", 1.0), _req("R2", "Kubernetes", "none", 0.0)),
+    )
+    assert checks.gap_contradictions(output) == ["PostgreSQL (not shown in the resume)"]
+
+
+def test_credited_without_quote():
+    case = CASES["backend_strong"]
+    output = _output(
+        score_breakdown=_breakdown(
+            _req("R1", "Docker", "demonstrated", 1.0, "Packaged services with Docker and deployed them to AWS ECS"),
+            _req("R2", "Terraform", "demonstrated", 1.0, "Wrote Terraform modules"),  # not in this resume
+            _req("R3", "3+ years", "demonstrated", 1.0, category="experience_years"),  # years need no quote
+            _req("R4", "Kubernetes", "none", 0.0),
+        )
+    )
+    assert checks.credited_without_quote(case, output) == ["R2"]
+
+
+def test_strong_match_min_score_and_new_metrics_in_summary():
+    cases = [CASES["backend_strong"], CASES["nurse_strong"], CASES["backend_weak"]]
+    attempts = [_attempt("backend_strong", score=80), _attempt("nurse_strong", score=72), _attempt("backend_weak", score=10)]
+    summary = checks.summarize_run(cases, attempts)
+    assert summary["strong_match_min_score"] == 72
+    for key in ("requirement_level_accuracy", "gap_contradiction_rate", "credited_without_verified_quote_rate"):
+        assert key in summary
+
+
+def test_preserved_baseline_still_renders_and_compares():
+    baseline = json.loads(BASELINE_PATH.read_text())
+    assert "Overall metrics" in render_summary(baseline)
+    assert "Per-case mean score" in compare_runs(baseline, baseline)
+
+
+def test_meta_fingerprints_app_code():
+    from evals.runner import app_code_sha256
+
+    meta = build_meta(DATASET, DATASET.cases[:1], 1, {}, None)
+    assert meta["app_code_sha256"] == app_code_sha256() and len(meta["app_code_sha256"]) == 64

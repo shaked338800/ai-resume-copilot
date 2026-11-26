@@ -10,6 +10,8 @@ import litellm
 import pytest
 from fastapi import HTTPException
 
+import datetime as dt
+
 from app import config
 from app.services import ai_service, tools
 from tests.synthetic_data import (
@@ -21,6 +23,7 @@ from tests.synthetic_data import (
 )
 
 VALID_LLM_JSON = llm_output_json()
+REFERENCE_DATE = dt.date(2026, 11, 25)
 
 
 class FakeFunctionCall:
@@ -133,21 +136,30 @@ def test_analyze_resume_executes_retrieval_tool_then_returns_final_answer(
 
     result = ai_service.analyze_resume(RESUME, JOB_DESCRIPTION)
 
-    assert result.match_score == 62
+    assert result.summary.startswith("Solid")
     assert fake_retrieval == ["kubernetes"]
     tool_result = json.loads(_tool_messages(recorder)[0]["content"])
     assert tool_result == {"questions": ["Canned question?"]}
 
 
-def test_keyword_analysis_is_computed_from_original_texts_and_sent_as_data(monkeypatch):
+def test_requirements_and_candidate_facts_are_sent_as_data(monkeypatch):
     recorder = _install(monkeypatch, Recorder(_final()))
 
-    ai_service.analyze_resume(RESUME, JOB_DESCRIPTION)
+    ai_service.analyze_resume(RESUME, JOB_DESCRIPTION, reference_date=REFERENCE_DATE)
 
     user_message = recorder.calls[0]["messages"][1]["content"]
-    expected = tools.keyword_analysis(RESUME, JOB_DESCRIPTION)
-    assert f"<keyword_analysis>\n{json.dumps(expected)}\n</keyword_analysis>" in user_message
-    assert expected["coverage_percent"] == tools.score_keyword_coverage(RESUME, JOB_DESCRIPTION)
+    assert "<job_requirements>" in user_message and "<candidate_facts>" in user_message
+    assert '"reference_date": "2026-11-25"' in user_message
+    assert "<keyword_analysis>" not in user_message  # lexical coverage is no longer a score anchor
+
+
+def test_model_match_score_is_ignored(monkeypatch):
+    _install(monkeypatch, Recorder(_final(llm_output_json(match_score=3))))
+
+    result = ai_service.analyze_resume(RESUME, JOB_DESCRIPTION, reference_date=REFERENCE_DATE)
+
+    assert result.match_score == result.score_breakdown.final_score
+    assert result.match_score != 3
 
 
 def test_keyword_scorer_is_no_longer_an_agent_tool(monkeypatch):
@@ -169,7 +181,7 @@ def test_model_calling_removed_keyword_tool_gets_error_result(monkeypatch):
 
     result = ai_service.analyze_resume(RESUME, JOB_DESCRIPTION)
 
-    assert result.match_score == 62
+    assert result.summary.startswith("Solid")
     assert "Unknown tool" in json.loads(_tool_messages(recorder)[0]["content"])["error"]
 
 
@@ -194,7 +206,7 @@ def test_malformed_tool_arguments_are_returned_to_model_not_raised(
 
     result = ai_service.analyze_resume(RESUME, JOB_DESCRIPTION)
 
-    assert result.match_score == 62
+    assert result.summary.startswith("Solid")
     assert fake_retrieval == []  # never reached the embedding call
     assert "error" in json.loads(_tool_messages(recorder)[0]["content"])
 
@@ -250,7 +262,7 @@ def test_last_iteration_answer_is_accepted(monkeypatch, fake_retrieval):
 
     result = ai_service.analyze_resume(RESUME, JOB_DESCRIPTION)
 
-    assert result.match_score == 62
+    assert result.summary.startswith("Solid")
     assert recorder.calls[-1]["tool_choice"] == "none"
 
 
@@ -282,7 +294,7 @@ def test_transient_error_is_retried_once_then_succeeds(monkeypatch):
 
     result = ai_service.analyze_resume(RESUME, JOB_DESCRIPTION)
 
-    assert result.match_score == 62
+    assert result.summary.startswith("Solid")
     assert len(recorder.calls) == 2
 
 
@@ -318,14 +330,14 @@ def test_rate_limit_and_config_errors_are_not_retried(monkeypatch, error):
 def test_analyze_resume_parses_markdown_fenced_json(monkeypatch):
     _install(monkeypatch, Recorder(_final(f"```json\n{VALID_LLM_JSON}\n```")))
 
-    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).match_score == 62
+    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).summary.startswith("Solid")
 
 
 def test_analyze_resume_parses_json_with_surrounding_prose(monkeypatch):
     wrapped = f"Sure, here is the analysis:\n{VALID_LLM_JSON}\nLet me know!"
     _install(monkeypatch, Recorder(_final(wrapped)))
 
-    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).match_score == 62
+    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).summary.startswith("Solid")
 
 
 @pytest.mark.parametrize("empty_content", [None, "", "   \n  "])
@@ -345,7 +357,7 @@ def test_repair_call_receives_original_context(monkeypatch):
 
     result = ai_service.analyze_resume(RESUME, JOB_DESCRIPTION)
 
-    assert result.match_score == 62
+    assert result.summary.startswith("Solid")
     assert len(recorder.calls) == 2
     repair = recorder.calls[1]
     assert repair["response_format"] == {"type": "json_object"}
@@ -353,7 +365,7 @@ def test_repair_call_receives_original_context(monkeypatch):
     contents = "\n".join(m["content"] for m in repair["messages"])
     assert RESUME in contents
     assert JOB_DESCRIPTION in contents
-    assert "<keyword_analysis>" in contents
+    assert "<job_requirements>" in contents
     assert {"role": "assistant", "content": "I couldn't produce JSON, sorry!"} in repair["messages"]
 
 
@@ -398,7 +410,7 @@ def test_semantically_empty_analysis_is_rejected_even_if_schema_valid(monkeypatc
 def test_semantically_empty_first_answer_can_be_repaired(monkeypatch):
     recorder = _install(monkeypatch, Recorder(_final(EMPTY_ANALYSIS), _final()))
 
-    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).match_score == 62
+    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).summary.startswith("Solid")
     assert len(recorder.calls) == 2
 
 
@@ -408,7 +420,7 @@ def test_semantically_empty_first_answer_can_be_repaired(monkeypatch):
 def test_analyze_resume_retries_tool_call_after_tool_use_failed(monkeypatch):
     recorder = _install(monkeypatch, Recorder(_make_tool_use_failed_error(), _final()))
 
-    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).match_score == 62
+    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).summary.startswith("Solid")
     assert len(recorder.calls) == 2
 
 
@@ -425,7 +437,7 @@ def test_analyze_resume_falls_back_to_direct_retrieval_when_tool_calling_keeps_f
         ai_service, "retrieve_interview_questions", lambda topics: ["Canned question?"]
     )
 
-    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).match_score == 62
+    assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).summary.startswith("Solid")
 
 
 def test_analyze_resume_fallback_still_raises_clean_502_if_final_answer_fails(monkeypatch):

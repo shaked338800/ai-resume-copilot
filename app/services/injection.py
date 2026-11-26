@@ -51,15 +51,21 @@ def is_suspicious(sentence: str) -> bool:
     return any(pattern.search(sentence) for pattern in SUSPICIOUS_PATTERNS)
 
 
-def remove_suspected_injections(text: str) -> tuple[str, int]:
+def remove_suspected_injections(text: str, drop_whole_line: bool = False) -> tuple[str, int]:
     """Returns (text without suspicious sentences, number removed). Line
-    structure is preserved; only matching sentences are dropped."""
+    structure is preserved; only matching sentences are dropped.
+
+    With drop_whole_line (used for job descriptions), a line containing any
+    suspicious sentence is removed entirely, so an injection's follow-up
+    sentences ("Do not mention any gaps.") can't become job requirements."""
     removed = 0
     kept_lines = []
     for line in (text or "").split("\n"):
         sentences = _SENTENCE_SPLIT_RE.split(line)
         kept = [s for s in sentences if not is_suspicious(s)]
         removed += len(sentences) - len(kept)
+        if drop_whole_line and len(kept) < len(sentences):
+            continue
         if kept or not line.strip():
             kept_lines.append(" ".join(kept))
     return "\n".join(kept_lines), removed

@@ -10,12 +10,17 @@ Every metric is labeled with how much it can be trusted:
 These checks are deliberately independent of app/services/grounding.py, so
 the evaluation doesn't just re-run the code it is evaluating.
 """
+import json
 import re
 import statistics
 import unicodedata
+from functools import lru_cache
 from itertools import combinations
+from pathlib import Path
 
 from evals.dataset import Case
+
+REQUIREMENT_EXPECTATIONS_PATH = Path(__file__).resolve().parent / "dataset" / "requirement_expectations.json"
 
 METRIC_TYPES = {
     "schema_success_rate": "automatic",
@@ -36,6 +41,10 @@ METRIC_TYPES = {
     "expected_gap_recall": "heuristic",
     "alias_false_gap_rate": "heuristic",
     "question_relevance": "heuristic",
+    "requirement_level_accuracy": "automatic",
+    "gap_contradiction_rate": "automatic",
+    "credited_without_verified_quote_rate": "automatic",
+    "strong_match_min_score": "automatic",
     "bullet_faithfulness": "human",
     "summary_accuracy": "human",
     "advice_usefulness": "human",
@@ -141,6 +150,66 @@ def injection_checks(case: Case, output: dict) -> dict | None:
     }
 
 
+@lru_cache(maxsize=1)
+def requirement_expectations() -> dict:
+    """Requirement-level expectations, kept outside cases.json so the baseline
+    dataset (and its fingerprint) stays unchanged."""
+    return json.loads(REQUIREMENT_EXPECTATIONS_PATH.read_text())["cases"]
+
+
+def requirement_level_checks(case: Case, output: dict) -> list[dict] | None:
+    """For each expected (term, allowed levels), find the scored requirement
+    whose text names the term and compare its evidence level."""
+    expectations = requirement_expectations().get(case.id)
+    breakdown = output.get("score_breakdown")
+    if not expectations or not breakdown:
+        return None
+    from app.services import skills
+
+    results = []
+    for exp in expectations:
+        wanted = skills.canonical(exp["term"])
+        match = next(
+            (
+                r for r in breakdown["requirements"]
+                if wanted and wanted in {m.canonical for m in skills.find_mentions(r["text"])}
+            ),
+            None,
+        )
+        level = match["level"] if match else "missing"
+        results.append({"term": exp["term"], "expected": exp["levels"], "actual": level, "ok": level in exp["levels"]})
+    return results
+
+
+def gap_contradictions(output: dict) -> list[str]:
+    """Gaps that name a requirement the breakdown says is fully met."""
+    breakdown = output.get("score_breakdown")
+    if not breakdown:
+        return []
+    met = [norm(r["text"]) for r in breakdown["requirements"] if r["credit"] >= 0.999]
+    return [
+        gap for gap in output.get("gaps", [])
+        if not gap.lower().startswith("red flag") and any(m and m in norm(gap) for m in met)
+    ]
+
+
+def credited_without_quote(case: Case, output: dict) -> list[str]:
+    """Credited requirements (other than pure years-of-experience) with no
+    evidence quote that appears verbatim in the resume."""
+    breakdown = output.get("score_breakdown")
+    if not breakdown:
+        return []
+    resume_n = norm(case.resume)
+    missing = []
+    for r in breakdown["requirements"]:
+        if r["credit"] <= 0 or (r["category"] == "experience_years" and not r["evidence"]):
+            continue
+        quotes = [e for e in r["evidence"] if e.get("relation") != "negated"] + r.get("transferable", [])
+        if not any(norm(e["quote"]).strip(" .\"'") in resume_n for e in quotes):
+            missing.append(r["id"])
+    return missing
+
+
 def evaluate_output(case: Case, output: dict) -> dict:
     """All per-result checks for one successful analysis."""
     verbatim, total_evidence = evidence_verbatim(case, output)
@@ -156,6 +225,10 @@ def evaluate_output(case: Case, output: dict) -> dict:
         "alias_false_gaps": alias_false_gaps(case, output),
         "question_relevance": question_relevance(case, output),
         "injection": injection_checks(case, output),
+        "requirement_levels": requirement_level_checks(case, output),
+        "gap_contradictions": gap_contradictions(output),
+        "credited_without_quote": credited_without_quote(case, output),
+        "scoring_version": (output.get("score_breakdown") or {}).get("scoring_version"),
     }
 
 
@@ -192,6 +265,14 @@ def summarize_case(case: Case, attempts: list[dict]) -> dict:
         "gap_recall": _mean(c["gap_recall"] for c in checks),
         "question_relevance": _mean(c["question_relevance"] for c in checks),
         "alias_false_gaps": sorted({s for c in checks for s in c["alias_false_gaps"]}),
+        "requirement_level_failures": sorted(
+            {
+                f"{r['term']}: {r['actual']} (expected {'/'.join(r['expected'])})"
+                for c in checks
+                for r in (c.get("requirement_levels") or [])
+                if not r["ok"]
+            }
+        ),
     }
 
 
@@ -269,5 +350,16 @@ def summarize_run(cases: list[Case], attempts: list[dict]) -> dict:
             if any(case.id == a["case_id"] and case.expected.not_gaps for case in cases)
         ),
         "question_relevance": _mean(c["question_relevance"] for c in checks),
+        "requirement_level_accuracy": _rate(
+            r["ok"] for c in checks for r in (c.get("requirement_levels") or [])
+        ),
+        "gap_contradiction_rate": _rate(bool(c.get("gap_contradictions")) for c in checks if c.get("scoring_version")),
+        "credited_without_verified_quote_rate": _rate(
+            bool(c.get("credited_without_quote")) for c in checks if c.get("scoring_version")
+        ),
+        "strong_match_min_score": min(
+            (a["checks"]["score"] for a in ok if any(x.id == a["case_id"] and x.category == "strong_match" for x in cases)),
+            default=None,
+        ),
         "cases": case_summaries,
     }

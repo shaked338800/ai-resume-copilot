@@ -52,8 +52,58 @@ class ResumeAnalysisResult(ResumeAnalysisResponse):
     # removed because the server couldn't verify them against the inputs.
     removed_unsupported_items: int = Field(default=0, ge=0)
     # True if instruction-like text aimed at an AI reviewer was found in the
-    # resume and excluded from the analysis.
+    # resume or job description and excluded from the analysis.
     prompt_injection_suspected: bool = False
+    # Where it was found: "resume" and/or "job_description".
+    prompt_injection_locations: list[str] = Field(default_factory=list, max_length=2)
+    # How match_score was computed (score-v1). Absent only for results built
+    # outside the scoring pipeline.
+    score_breakdown: "ScoreBreakdown | None" = None
+
+
+class EvidenceItem(BaseModel):
+    quote: str = Field(..., max_length=MAX_RESPONSE_ITEM_LENGTH)
+    section: str = Field(default="", max_length=40)  # resume section the quote is from
+    matched: str = Field(default="", max_length=100)  # skill found, e.g. "kubernetes" for "K8s"
+    relation: str = Field(default="", max_length=20)  # exact | member | related | model
+
+
+class RequirementScore(BaseModel):
+    id: str
+    text: str = Field(..., max_length=MAX_RESPONSE_ITEM_LENGTH)
+    priority: str  # required | optional
+    category: str  # skill | experience_years | seniority | credential | soft_skill
+    mandatory: bool
+    weight: float
+    credit: float = Field(..., ge=0, le=1)
+    # demonstrated | credentialed | partial | listed | negated | none
+    level: str
+    assessed_by: str  # python | model
+    evidence: list[EvidenceItem] = Field(default_factory=list, max_length=5)
+    # Related-technology experience (e.g. Flask for a Django requirement),
+    # shown separately from direct evidence. It earns partial credit, or none
+    # when the resume explicitly negates the skill itself.
+    transferable: list[EvidenceItem] = Field(default_factory=list, max_length=5)
+    years_found: float | None = None
+    years_required: float | None = None
+    note: str = Field(default="", max_length=400)
+
+
+class ScoreBreakdown(BaseModel):
+    scoring_version: str
+    reference_date: str
+    required_coverage: float
+    optional_coverage: float
+    base_score: float
+    caps_applied: list[str] = Field(default_factory=list)
+    listed_credit_scale: float
+    final_score: int = Field(..., ge=0, le=100)
+    overall_professional_years: float
+    experience_notes: list[str] = Field(default_factory=list)
+    # Diagnostic only (not used in the score): exact word overlap between
+    # the job description and the resume.
+    lexical_keyword_coverage: float | None = None
+    requirements: list[RequirementScore] = Field(default_factory=list, max_length=30)
 
 
 # --- Internal: the raw shape the LLM is asked to produce ----------------------
@@ -70,19 +120,36 @@ def _coerce_bullet(value):
     return {"bullet": value, "evidence": ""} if isinstance(value, str) else value
 
 
-class LLMResumeAnalysis(BaseModel):
-    """What the model must return before server-side grounding checks. Never
-    returned to clients directly."""
+class LLMRequirementAssessment(BaseModel):
+    id: str = Field(..., max_length=10)
+    status: str = Field(default="not_met", max_length=20)  # met | partial | not_met
+    evidence: list[Annotated[str, Field(max_length=MAX_RESPONSE_ITEM_LENGTH)]] = Field(
+        default_factory=list, max_length=5
+    )
+    note: str = Field(default="", max_length=MAX_RESPONSE_ITEM_LENGTH)
 
-    match_score: int = Field(..., ge=0, le=100)
+
+class LLMResumeAnalysis(BaseModel):
+    """What the model must return before server-side checks. Never returned
+    to clients directly. match_score and gaps are accepted for backward
+    compatibility but ignored: the score and gaps are computed in Python
+    (app.services.scoring)."""
+
+    match_score: int | None = Field(default=None, ge=0, le=100)
     summary: str = Field(..., max_length=MAX_SUMMARY_LENGTH)
-    strengths: list[_ResponseListItem] = Field(..., max_length=MAX_RESPONSE_LIST_ITEMS)
-    gaps: list[_ResponseListItem] = Field(..., max_length=MAX_RESPONSE_LIST_ITEMS)
+    strengths: list[_ResponseListItem] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
+    gaps: list[_ResponseListItem] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
+    requirement_assessments: list[LLMRequirementAssessment] = Field(
+        default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS
+    )
     resume_improvement_suggestions: list[_ResponseListItem] = Field(
-        ..., max_length=MAX_RESPONSE_LIST_ITEMS
+        default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS
     )
     tailored_bullet_points: list[
         Annotated[LLMTailoredBullet, BeforeValidator(_coerce_bullet)]
-    ] = Field(..., max_length=MAX_RESPONSE_LIST_ITEMS)
-    interview_questions: list[_ResponseListItem] = Field(..., max_length=MAX_RESPONSE_LIST_ITEMS)
-    recommended_keywords: list[_ResponseListItem] = Field(..., max_length=MAX_RESPONSE_LIST_ITEMS)
+    ] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
+    interview_questions: list[_ResponseListItem] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
+    recommended_keywords: list[_ResponseListItem] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
+
+
+ResumeAnalysisResult.model_rebuild()

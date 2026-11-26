@@ -7,7 +7,50 @@ copied here.
 | File | Kind | Cases × reps | Date (UTC) | App commit |
 |---|---|---|---|---|
 | `full_2026-11-25_b9a0f68.json` / `.md` | **Full baseline** (pre-Phase 2C scoring) | 18 × 1 = 18 analyses | 2026-11-25 10:26 | `b9a0f68` (clean tree) |
+| `phase2c-initial_main_2026-11-25.*` | Phase 2C, **initial** code | 18 × 1 | 2026-11-25 11:12 | `bae1a2d` + uncommitted Phase 2C (pre-refinement) |
+| `phase2c-initial_challenge_2026-11-25.*` | Phase 2C, initial code, held-out challenge set | 6 × 1 | 2026-11-25 11:17 | same as above |
+| `phase2c-final_stability_2026-11-26.*` | Phase 2C, **final** code, stability subset | 6 × 3 | 2026-11-26 16:15 | `bae1a2d` + Phase 2C, app fingerprint `e3c6022b0e6a` |
+| `phase2c-final_challenge_2026-11-26.*` | Phase 2C, final code, held-out challenge set | 6 × 1 | 2026-11-26 16:21 | app fingerprint `e3c6022b0e6a` |
 | `smoke_2026-11-25_695f23a.json` / `.md` | **Smoke**, not a complete baseline | 5 × 2 = 10 analyses | 2026-11-25 09:59 | `695f23a` |
+
+## Phase 2C (score-v1) runs
+
+All Phase 2C runs used `groq/openai/gpt-oss-120b`, `gemini/gemini-embedding-001`,
+dataset v1.0 (`213a4bea…`) or challenge-1.0, reference date 2026-11-25, and the
+same app config as the baseline plus `scoring_version=score-v1`. They ran before
+the Phase 2C commit, so `git_commit` is `bae1a2d` with `git_dirty: true`.
+
+**Code versions.** *Initial* = the first score-v1 implementation. *Final* = after
+the review refinements: explicitly negated skills get zero credit (related tech
+shown only as transferable), AWS ECS no longer related to Kubernetes, related
+experience never hides a gap, the listed-only cap limited to self-declared
+lists, and bullets can't name a skill the resume only negates. Final runs record
+`app_code_sha256 = e3c6022b0e6a…`, which matches the committed `app/` tree.
+
+**Why the main set wasn't fully rerun.** Re-scoring every case offline with the
+final code (Python scoring only, no model) changed the score of exactly one main
+case: `backend_strong` 96 → 92 (Kubernetes now correctly a gap). That case is in
+the final stability run. The other differences were gap wording only. So the
+initial 18-case run stands for every other main case.
+
+| Metric (type) | Baseline | Phase 2C initial (18 main) | Phase 2C final |
+|---|---|---|---|
+| Score within expected band (automatic) | 72% | 100% | 100% (stability subset + challenge) |
+| Ranking accuracy, 10 pairs (automatic) | 100% | 100% | 100% (initial run with `backend_strong` at its re-scored 92) |
+| Lowest strong-match score (automatic) | 58 | 85 | 85 |
+| Score stdev, 3 repetitions (automatic) | not measured | not completed (quota) | **0.0** on 6 cases |
+| Unsupported claims / invented numbers (automatic) | 6% / 0% | 0% / 0% | 0% / 0% |
+| Requirement level accuracy (automatic) | – | 95% | 100% (subset), 100% (challenge) |
+| Gap contradictions / credit without quote (automatic) | – | 0% / 0% | 0% / 0% |
+| Expected gap recall (heuristic) | 100% | 93% | 100% |
+| Challenge cases in band (automatic) | – | 5/6 | **6/6** |
+| Question relevance (heuristic) | 80% | 94% (main) | 97% (subset), 72% (challenge) |
+| Tokens per analysis (automatic) | 4,644 | 5,013 | 5,427 (subset), 4,559 (challenge) |
+| Latency mean / max (automatic) | 5.4 / 9.6 s | 4.9 s | 5.6 / 14.5 s (subset) |
+
+Comparison reports: `compare_baseline_vs_phase2c-initial_main.md`,
+`compare_baseline_vs_phase2c-final_stability.md` (subset only, so it warns about
+different case sets), `compare_phase2c-initial_vs_final_challenge.md`.
 
 Compare a new run against the full baseline with:
 

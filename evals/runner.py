@@ -71,8 +71,12 @@ class TokenPacer:
         self.history.append((self.clock(), tokens))
 
 
-def real_analyze(case: Case, recorder: UsageRecorder) -> dict:
-    """Runs the production pipeline with LiteLLM calls instrumented."""
+DEFAULT_REFERENCE_DATE = dt.date(2026, 11, 25)
+
+
+def real_analyze(case: Case, recorder: UsageRecorder, reference_date: dt.date = DEFAULT_REFERENCE_DATE) -> dict:
+    """Runs the production pipeline with LiteLLM calls instrumented, using a
+    fixed reference date so experience calculations are reproducible."""
     import litellm
 
     from app.services import ai_service
@@ -101,7 +105,7 @@ def real_analyze(case: Case, recorder: UsageRecorder) -> dict:
     litellm.completion, litellm.embedding = completion, embedding
     ai_service.ground_analysis = ground
     try:
-        result = ai_service.analyze_resume(case.resume, case.job_description)
+        result = ai_service.analyze_resume(case.resume, case.job_description, reference_date=reference_date)
     finally:
         litellm.completion, litellm.embedding = original_completion, original_embedding
         ai_service.ground_analysis = original_ground
@@ -204,9 +208,22 @@ def _git(*args: str) -> str | None:
         return None
 
 
+def app_code_sha256() -> str:
+    """Fingerprint of the evaluated application code (app/, excluding caches),
+    so a run identifies the exact code even when the working tree is dirty."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    for path in sorted((REPO_ROOT / "app").rglob("*")):
+        if path.is_file() and "__pycache__" not in path.parts:
+            digest.update(str(path.relative_to(REPO_ROOT)).encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
 def build_meta(dataset, cases: list[Case], repetitions: int, settings: dict, label: str | None) -> dict:
     from app import config
-    from app.services import ai_service
+    from app.services import ai_service, scoring
 
     status = _git("status", "--porcelain")
     return {
@@ -215,6 +232,7 @@ def build_meta(dataset, cases: list[Case], repetitions: int, settings: dict, lab
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "git_commit": _git("rev-parse", "HEAD"),
         "git_dirty": bool(status) if status is not None else None,
+        "app_code_sha256": app_code_sha256(),
         "model": config.MODEL_NAME,
         "embedding_model": config.EMBEDDING_MODEL,
         "app_config": {
@@ -224,6 +242,7 @@ def build_meta(dataset, cases: list[Case], repetitions: int, settings: dict, lab
             "transient_retries": config.LLM_TRANSIENT_RETRIES,
             "max_agent_iterations": ai_service.MAX_AGENT_ITERATIONS,
             "max_tool_calls": ai_service.MAX_TOOL_CALLS_PER_REQUEST,
+            "scoring_version": scoring.SCORING_VERSION,
         },
         "eval_settings": {"repetitions": repetitions, **settings},
         "dataset_version": dataset.version,

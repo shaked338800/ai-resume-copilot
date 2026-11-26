@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 DATASET_PATH = Path(__file__).resolve().parent / "dataset" / "cases.json"
+CHALLENGE_PATH = Path(__file__).resolve().parent / "dataset" / "challenge_cases.json"
+DATASETS = {"main": DATASET_PATH, "challenge": CHALLENGE_PATH}
 
 REQUIRED_CATEGORIES = {
     "strong_match",

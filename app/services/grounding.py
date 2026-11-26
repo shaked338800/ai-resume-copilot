@@ -23,6 +23,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
+from app.services import skills
 from app.schemas import (
     LLMResumeAnalysis,
     ResumeAnalysisResult,
@@ -84,6 +85,10 @@ def evidence_supported(evidence: str, resume_norm: str) -> bool:
 
 
 def _term_in_text(term: str, text_norm: str) -> bool:
+    # Genuine aliases and category members count (K8s supports "Kubernetes",
+    # GitHub Actions supports "CI/CD"); related technologies don't.
+    if skills.text_supports(term, text_norm):
+        return True
     candidates = {term}
     if term.endswith("es"):
         candidates.add(term[:-2])
@@ -242,7 +247,8 @@ def ground_analysis(
         logger.info("Grounding removed %d unsupported item(s): %s", report.total_removed, report.reasons)
 
     result = ResumeAnalysisResult(
-        match_score=analysis.match_score,
+        # Placeholder: the real score is computed by app.services.scoring.
+        match_score=analysis.match_score or 0,
         summary=analysis.summary,
         strengths=kept_strengths,
         gaps=analysis.gaps,
