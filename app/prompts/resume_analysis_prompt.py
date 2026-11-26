@@ -27,7 +27,12 @@ RESPONSE_JSON_SCHEMA_HINT = """{
       "evidence": "<exact, verbatim quote copied from the resume that the bullet is based on>"
     }
   ],
-  "interview_questions": ["<likely interview question based on the job and the candidate's gaps>", "..."],
+  "interview_questions": [
+    {
+      "question": "<likely interview question based on the job and the candidate's gaps>",
+      "source": "<the bank id of the retrieved question you adapted, or \"generated\">"
+    }
+  ],
   "recommended_keywords": ["<keyword that appears in the job description and is missing or underused in the resume>", "..."]
 }"""
 
@@ -89,11 +94,18 @@ def build_messages(
         "gaps are computed by the server from verified evidence, so do not "
         "produce a score. "
         "You have one tool, `retrieve_interview_questions`, which retrieves "
-        "relevant questions from a curated bank for given topics. Call it with "
-        "the key skill topics from the job description and use the returned "
-        "questions as the basis for your interview_questions field, adapting "
-        "them to this specific resume/job pair rather than inventing unrelated "
-        "ones. "
+        "relevant questions from a curated bank for given topics (the server "
+        "already filters by the role's domain and seniority). Call it with the key "
+        "skill topics from the job description and the candidate's gaps. Return 4-6 "
+        "interview_questions: use the relevant returned questions, adapted to this "
+        "resume/job pair, with `source` set to the question's bank id, and add "
+        "generated questions (source \"generated\") for important requirements or "
+        "gaps the returned questions don't cover. If the "
+        "tool returns no questions (for example, a role outside software "
+        "engineering), write questions specific to this role and its requirements "
+        "with source \"generated\"; never fall back to unrelated technical "
+        "questions. Questions must be about the candidate and the job, not about "
+        "this analysis tool. "
         "\n\n"
         f"{HONESTY_RULES}"
         "\n\n"

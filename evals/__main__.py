@@ -108,6 +108,53 @@ def cmd_compare(args) -> int:
     return 0
 
 
+def cmd_embed_bank(args) -> int:
+    from app.services import rag_service
+
+    print("Embedding the question bank (paced for Gemini's free-tier per-minute limit)...")
+    path = rag_service.build_embeddings_file()
+    print(f"Wrote {path}")
+    return 0
+
+
+def cmd_retrieval(args) -> int:
+    """Retrieval-only evaluation over labelled cases (embedding calls only)."""
+    from evals import retrieval
+    from evals.runner import app_code_sha256
+
+    thresholds = [round(0.50 + 0.02 * i, 2) for i in range(9)]
+    result = retrieval.run(thresholds)
+    result["meta"] = {
+        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "app_code_sha256": app_code_sha256(),
+    }
+    lines = [
+        "# Retrieval evaluation", "",
+        f"Bank: {result['bank_size']} questions. Configured threshold: {result['configured_threshold']}. "
+        f"App fingerprint `{result['meta']['app_code_sha256'][:12]}`.", "",
+        "Relevance is a heuristic label (topic or skill-tag match, see dataset/retrieval_cases.json).", "",
+        "## Threshold calibration (non-held-out cases)", "",
+        "| Threshold | Precision | Supported cases with >= 3 questions | Unsupported cases with any question |",
+        "|---|---|---|---|",
+    ]
+    for r in result["calibration"]:
+        lines.append(f"| {r['threshold']:.2f} | {r['precision']} | {r['supported_cases_with_3plus']}/{r['supported_cases']} "
+                     f"| {r['unsupported_cases_with_any']} |")
+    lines += ["", "## All cases at the configured threshold", "",
+              "| Case | Held out | Supported expected | Retrieved | Relevant | Precision | Questions (similarity) |",
+              "|---|---|---|---|---|---|---|"]
+    for c in result["all_at_configured"]["cases"]:
+        lines.append(f"| `{c['id']}` | {c['held_out']} | {c['supported_expected']} | {c['retrieved']} | {c['relevant']} "
+                     f"| {c['precision']} | {', '.join(c['questions']) or '-'} |")
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    (out_dir / f"{stamp}_retrieval.json").write_text(json.dumps(result, indent=2))
+    (out_dir / f"{stamp}_retrieval.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m evals", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -134,6 +181,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     run.set_defaults(func=cmd_run)
+
+    sub.add_parser("embed-bank", help="regenerate the precomputed question-bank embeddings (uses Gemini quota)").set_defaults(func=cmd_embed_bank)
+    retrieval_cmd = sub.add_parser("retrieval", help="labelled retrieval evaluation and threshold calibration (embeddings only)")
+    retrieval_cmd.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
+    retrieval_cmd.set_defaults(func=cmd_retrieval)
 
     report = sub.add_parser("report", help="print the Markdown summary for a results file")
     report.add_argument("results")

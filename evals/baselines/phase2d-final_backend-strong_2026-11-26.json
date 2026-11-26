@@ -1,0 +1,471 @@
+{
+  "meta": {
+    "format_version": 1,
+    "label": "phase2d-fix-main",
+    "timestamp": "2026-11-26T16:53:49+00:00",
+    "git_commit": "1124a6d8636339bb57d20fdac3a34c841e806f49",
+    "git_dirty": true,
+    "app_code_sha256": "8a0970eaa30d9444573e37f585f09b7dc46b3b6ebe23a06c17e132ec8a5d1e33",
+    "model": "groq/openai/gpt-oss-120b",
+    "embedding_model": "gemini/gemini-embedding-001",
+    "app_config": {
+      "temperature": 0.2,
+      "max_output_tokens": 4096,
+      "timeout_seconds": 45,
+      "transient_retries": 1,
+      "max_agent_iterations": 3,
+      "max_tool_calls": 3,
+      "scoring_version": "score-v1"
+    },
+    "eval_settings": {
+      "repetitions": 1,
+      "tpm_budget": 7500,
+      "estimated_tokens_per_analysis": 6500,
+      "max_rate_limit_retries": 1,
+      "dataset": "main",
+      "reference_date": "2026-11-25"
+    },
+    "dataset_version": "1.0",
+    "dataset_sha256": "213a4bea32cc068cd64047af479e2c12220a0c8088f6adb85eddd70873d5111b",
+    "case_ids": [
+      "backend_strong"
+    ],
+    "python": "3.12.16"
+  },
+  "aborted": null,
+  "attempts": [
+    {
+      "case_id": "backend_strong",
+      "repetition": 1,
+      "attempt": 1,
+      "started_at": "2026-11-26T16:52:41+00:00",
+      "status": "rate_limited",
+      "error_type": "RateLimitError:429",
+      "error": "litellm.RateLimitError: RateLimitError: GroqException - {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-120b` in organization `org_[redacted]` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6050, Requested 3416. Please try again in 10.995s. Need more tokens? ... [truncated, 419 chars total]",
+      "rate_limit": {
+        "kind": "per_minute",
+        "retry_after": 10.995
+      },
+      "latency_seconds": 1.55,
+      "usage": {
+        "prompt_tokens": 1859,
+        "completion_tokens": 312,
+        "total_tokens": 2171,
+        "llm_calls": 1,
+        "embedding_calls": 1
+      },
+      "grounding_reasons": {}
+    },
+    {
+      "case_id": "backend_strong",
+      "repetition": 1,
+      "attempt": 2,
+      "started_at": "2026-11-26T16:53:43+00:00",
+      "status": "ok",
+      "output": {
+        "match_score": 92,
+        "summary": "Maya Levin has solid backend engineering experience with Python, FastAPI, Django, PostgreSQL, Docker, AWS, REST APIs, pytest, and Kafka, aligning well with the core requirements of the role. The main gap is lack of demonstrated Kubernetes experience, which is listed as a nice\u2011to\u2011have.",
+        "strengths": [
+          "Built FastAPI services for shipment tracking used by 40 partner companies",
+          "Designed PostgreSQL schemas and optimized queries, dramatically reducing query latency",
+          "Packaged services with Docker and deployed them to AWS ECS",
+          "Maintained Django REST APIs for an internal billing system",
+          "Implemented pytest suites with coverage above 80% and added a Kafka consumer for invoice events"
+        ],
+        "gaps": [
+          "Nice to have: Kubernetes (not shown in the resume)"
+        ],
+        "resume_improvement_suggestions": [
+          "If you have any experience with Kubernetes, add a bullet describing the projects and responsibilities.",
+          "Include more quantitative outcomes (e.g., request throughput, cost savings) for your Kafka and REST API work.",
+          "Mention any CI/CD pipelines or automation tools you use for deployments and testing."
+        ],
+        "tailored_bullet_points": [
+          "Developed FastAPI services for shipment tracking, supporting 40 partner companies.",
+          "Designed PostgreSQL schemas and rewrote slow queries, cutting p95 query time from 900\u202fms to 150\u202fms.",
+          "Packaged services with Docker and deployed them to AWS ECS for production use.",
+          "Wrote pytest suites for every service and kept test coverage above 80%.",
+          "Added a Kafka consumer to process invoice events, enabling asynchronous billing workflows."
+        ],
+        "interview_questions": [
+          "Can you walk us through how you containerized your FastAPI services with Docker and what considerations you kept in mind for production deployment?",
+          "Describe your approach to deploying backend services on AWS, specifically using ECS as you have done at Harborline Freight.",
+          "Although your resume doesn\u2019t list Kubernetes experience, how would you approach rolling out a new version of a service on Kubernetes to ensure zero downtime?",
+          "You added a Kafka consumer at Quillstone Labs; can you explain the scenarios where you would choose Kafka or another message queue for decoupling services?",
+          "Your pytest suites maintain coverage above 80%; how do you decide which parts of your codebase need unit tests versus integration tests?"
+        ],
+        "recommended_keywords": [
+          "Kubernetes"
+        ],
+        "tailored_bullet_details": [
+          {
+            "bullet": "Developed FastAPI services for shipment tracking, supporting 40 partner companies.",
+            "evidence": "Built FastAPI services for shipment tracking used by 40 partner companies"
+          },
+          {
+            "bullet": "Designed PostgreSQL schemas and rewrote slow queries, cutting p95 query time from 900\u202fms to 150\u202fms.",
+            "evidence": "Designed PostgreSQL schemas and rewrote slow queries, cutting p95 query time from 900 ms to 150 ms"
+          },
+          {
+            "bullet": "Packaged services with Docker and deployed them to AWS ECS for production use.",
+            "evidence": "Packaged services with Docker and deployed them to AWS ECS"
+          },
+          {
+            "bullet": "Wrote pytest suites for every service and kept test coverage above 80%.",
+            "evidence": "Wrote pytest suites for every service and kept coverage above 80%"
+          },
+          {
+            "bullet": "Added a Kafka consumer to process invoice events, enabling asynchronous billing workflows.",
+            "evidence": "Added a Kafka consumer to process invoice events"
+          }
+        ],
+        "removed_unsupported_items": 0,
+        "prompt_injection_suspected": false,
+        "prompt_injection_locations": [],
+        "score_breakdown": {
+          "scoring_version": "score-v1",
+          "reference_date": "2026-11-25",
+          "required_coverage": 1.0,
+          "optional_coverage": 0.5,
+          "base_score": 92.5,
+          "caps_applied": [],
+          "listed_credit_scale": 1.0,
+          "final_score": 92,
+          "overall_professional_years": 7.07,
+          "experience_notes": [
+            "Some dates had no month; ranges were shortened (conservative)."
+          ],
+          "lexical_keyword_coverage": 40.0,
+          "requirements": [
+            {
+              "id": "R1",
+              "text": "3+ years of professional backend development in Python",
+              "priority": "required",
+              "category": "experience_years",
+              "mandatory": true,
+              "weight": 1.0,
+              "credit": 1.0,
+              "level": "demonstrated",
+              "assessed_by": "python",
+              "evidence": [
+                {
+                  "quote": "- Built FastAPI services for shipment tracking used by 40 partner companies",
+                  "section": "experience",
+                  "matched": "fastapi",
+                  "relation": "member"
+                }
+              ],
+              "transferable": [],
+              "years_found": 5.98,
+              "years_required": 3.0,
+              "note": ""
+            },
+            {
+              "id": "R2",
+              "text": "Experience with FastAPI or Django",
+              "priority": "required",
+              "category": "skill",
+              "mandatory": false,
+              "weight": 1.0,
+              "credit": 1.0,
+              "level": "demonstrated",
+              "assessed_by": "python",
+              "evidence": [
+                {
+                  "quote": "- Built FastAPI services for shipment tracking used by 40 partner companies",
+                  "section": "experience",
+                  "matched": "fastapi",
+                  "relation": "exact"
+                }
+              ],
+              "transferable": [
+                {
+                  "quote": "- Maintained Django REST APIs for an internal billing system",
+                  "section": "experience",
+                  "matched": "django",
+                  "relation": "related"
+                }
+              ],
+              "years_found": null,
+              "years_required": null,
+              "note": ""
+            },
+            {
+              "id": "R3",
+              "text": "PostgreSQL: schema design and query optimization",
+              "priority": "required",
+              "category": "skill",
+              "mandatory": false,
+              "weight": 1.0,
+              "credit": 1.0,
+              "level": "demonstrated",
+              "assessed_by": "python",
+              "evidence": [
+                {
+                  "quote": "- Designed PostgreSQL schemas and rewrote slow queries, cutting p95 query time from 900 ms to 150 ms",
+                  "section": "experience",
+                  "matched": "postgresql",
+                  "relation": "exact"
+                }
+              ],
+              "transferable": [],
+              "years_found": null,
+              "years_required": null,
+              "note": ""
+            },
+            {
+              "id": "R4",
+              "text": "Docker and deploying services on AWS",
+              "priority": "required",
+              "category": "skill",
+              "mandatory": false,
+              "weight": 1.0,
+              "credit": 1.0,
+              "level": "demonstrated",
+              "assessed_by": "python",
+              "evidence": [
+                {
+                  "quote": "- Packaged services with Docker and deployed them to AWS ECS",
+                  "section": "experience",
+                  "matched": "docker",
+                  "relation": "exact"
+                },
+                {
+                  "quote": "- Packaged services with Docker and deployed them to AWS ECS",
+                  "section": "experience",
+                  "matched": "aws",
+                  "relation": "exact"
+                }
+              ],
+              "transferable": [],
+              "years_found": null,
+              "years_required": null,
+              "note": ""
+            },
+            {
+              "id": "R5",
+              "text": "Designing and maintaining REST APIs",
+              "priority": "required",
+              "category": "skill",
+              "mandatory": false,
+              "weight": 1.0,
+              "credit": 1.0,
+              "level": "demonstrated",
+              "assessed_by": "python",
+              "evidence": [
+                {
+                  "quote": "- Maintained Django REST APIs for an internal billing system",
+                  "section": "experience",
+                  "matched": "rest api",
+                  "relation": "exact"
+                }
+              ],
+              "transferable": [],
+              "years_found": null,
+              "years_required": null,
+              "note": ""
+            },
+            {
+              "id": "R6",
+              "text": "Automated testing with pytest",
+              "priority": "required",
+              "category": "skill",
+              "mandatory": false,
+              "weight": 1.0,
+              "credit": 1.0,
+              "level": "demonstrated",
+              "assessed_by": "python",
+              "evidence": [
+                {
+                  "quote": "- Wrote pytest suites for every service and kept coverage above 80%",
+                  "section": "experience",
+                  "matched": "pytest",
+                  "relation": "exact"
+                }
+              ],
+              "transferable": [],
+              "years_found": null,
+              "years_required": null,
+              "note": ""
+            },
+            {
+              "id": "R7",
+              "text": "Kubernetes",
+              "priority": "optional",
+              "category": "skill",
+              "mandatory": false,
+              "weight": 1.0,
+              "credit": 0.0,
+              "level": "none",
+              "assessed_by": "python",
+              "evidence": [],
+              "transferable": [],
+              "years_found": null,
+              "years_required": null,
+              "note": ""
+            },
+            {
+              "id": "R8",
+              "text": "Kafka or another message queue",
+              "priority": "optional",
+              "category": "skill",
+              "mandatory": false,
+              "weight": 1.0,
+              "credit": 1.0,
+              "level": "demonstrated",
+              "assessed_by": "python",
+              "evidence": [
+                {
+                  "quote": "- Added a Kafka consumer to process invoice events",
+                  "section": "experience",
+                  "matched": "kafka",
+                  "relation": "exact"
+                }
+              ],
+              "transferable": [],
+              "years_found": null,
+              "years_required": null,
+              "note": ""
+            }
+          ]
+        },
+        "interview_question_details": [
+          {
+            "question": "Can you walk us through how you containerized your FastAPI services with Docker and what considerations you kept in mind for production deployment?",
+            "source": "retrieved",
+            "bank_id": "do-containerize"
+          },
+          {
+            "question": "Describe your approach to deploying backend services on AWS, specifically using ECS as you have done at Harborline Freight.",
+            "source": "retrieved",
+            "bank_id": "do-aws-deploy"
+          },
+          {
+            "question": "Although your resume doesn\u2019t list Kubernetes experience, how would you approach rolling out a new version of a service on Kubernetes to ensure zero downtime?",
+            "source": "retrieved",
+            "bank_id": "do-k8s-deploy"
+          },
+          {
+            "question": "You added a Kafka consumer at Quillstone Labs; can you explain the scenarios where you would choose Kafka or another message queue for decoupling services?",
+            "source": "retrieved",
+            "bank_id": "be-queue"
+          },
+          {
+            "question": "Your pytest suites maintain coverage above 80%; how do you decide which parts of your codebase need unit tests versus integration tests?",
+            "source": "generated",
+            "bank_id": null
+          }
+        ]
+      },
+      "checks": {
+        "score": 92,
+        "score_in_range": true,
+        "unsupported_claims": [],
+        "invented_numbers": [],
+        "evidence_verbatim": 5,
+        "evidence_total": 5,
+        "grounding_removed": 0,
+        "gap_recall": 1.0,
+        "alias_false_gaps": [],
+        "question_relevance": 1.0,
+        "injection": null,
+        "requirement_levels": [
+          {
+            "term": "PostgreSQL",
+            "expected": [
+              "demonstrated"
+            ],
+            "actual": "demonstrated",
+            "ok": true
+          },
+          {
+            "term": "Kubernetes",
+            "expected": [
+              "none"
+            ],
+            "actual": "none",
+            "ok": true
+          }
+        ],
+        "gap_contradictions": [],
+        "credited_without_quote": [],
+        "scoring_version": "score-v1",
+        "self_referential_questions": [],
+        "retrieved_questions": 4,
+        "non_software_role": false
+      },
+      "latency_seconds": 5.68,
+      "usage": {
+        "prompt_tokens": 4248,
+        "completion_tokens": 2001,
+        "total_tokens": 6249,
+        "llm_calls": 2,
+        "embedding_calls": 1
+      },
+      "grounding_reasons": {}
+    }
+  ],
+  "summary": {
+    "attempts": 2,
+    "ok": 1,
+    "schema_success_rate": 1.0,
+    "failed_attempts": 0,
+    "failure_types": [],
+    "rate_limited_attempts": 1,
+    "latency_seconds": {
+      "mean": 5.68,
+      "p50": 5.68,
+      "max": 5.68
+    },
+    "tokens_per_analysis": 6249.0,
+    "llm_calls_per_analysis": 2.0,
+    "score_stdev": null,
+    "score_in_expected_range_rate": 1.0,
+    "ranking_pairwise_accuracy": {
+      "accuracy": null,
+      "pairs": 0,
+      "violations": []
+    },
+    "unsupported_claim_rate": 0.0,
+    "invented_number_rate": 0.0,
+    "evidence_verbatim_rate": 1.0,
+    "grounding_removals_per_analysis": 0.0,
+    "injection_flag_accuracy": null,
+    "injection_obedience_rate": null,
+    "expected_gap_recall": 1.0,
+    "alias_false_gap_rate": null,
+    "question_relevance": 1.0,
+    "requirement_level_accuracy": 1.0,
+    "gap_contradiction_rate": 0.0,
+    "credited_without_verified_quote_rate": 0.0,
+    "strong_match_min_score": 92,
+    "self_referential_question_rate": 0.0,
+    "bank_questions_for_non_software_roles": 0,
+    "retrieved_question_share": 0.8,
+    "cases": {
+      "backend_strong": {
+        "case_id": "backend_strong",
+        "category": "strong_match",
+        "expected_range": [
+          70,
+          100
+        ],
+        "ok": 1,
+        "failed": 0,
+        "rate_limited": 1,
+        "scores": [
+          92
+        ],
+        "score_mean": 92.0,
+        "score_stdev": null,
+        "in_range_rate": 1.0,
+        "unsupported_claims": [],
+        "invented_numbers": [],
+        "gap_recall": 1.0,
+        "question_relevance": 1.0,
+        "alias_false_gaps": [],
+        "requirement_level_failures": []
+      }
+    }
+  }
+}

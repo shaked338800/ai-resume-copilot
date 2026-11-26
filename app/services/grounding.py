@@ -255,7 +255,7 @@ def ground_analysis(
         resume_improvement_suggestions=analysis.resume_improvement_suggestions,
         tailored_bullet_points=[b.bullet for b in kept_bullets],
         tailored_bullet_details=kept_bullets,
-        interview_questions=analysis.interview_questions,
+        interview_questions=[q.question for q in analysis.interview_questions],
         recommended_keywords=kept_keywords,
         removed_unsupported_items=report.total_removed,
     )

@@ -135,6 +135,17 @@ disagreements are worth looking at.
 | Credited requirements lacking a verbatim quote | automatic | Credit given without a quote that appears in the resume (years-only items excepted). |
 | Lowest strong-match score | automatic | The weakest score among `strong_match` cases. |
 
+## Retrieval evaluation
+
+`python -m evals retrieval` runs only the retrieval step over the labelled cases in
+`dataset/retrieval_cases.json`, using embedding calls only (no chat model). It
+reports precision at a range of thresholds (calibration) and per-case results;
+cases marked `held_out` are excluded from calibration. `python -m evals embed-bank`
+regenerates the precomputed bank embeddings after the bank changes. Full runs
+also report: analyses with self-referential questions, bank questions given to
+non-software roles, and the share of interview questions taken from the bank
+(all automatic).
+
 ## Interpreting results
 
 - **Small samples.** With 1-2 repetitions per case, a single run is noisy.

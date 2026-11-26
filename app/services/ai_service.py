@@ -27,7 +27,7 @@ from app import config
 from app.prompts.resume_analysis_prompt import RESPONSE_JSON_SCHEMA_HINT, build_messages
 from app.schemas import LLMResumeAnalysis, ResumeAnalysisResult
 from app.security_utils import redact_secrets, truncate
-from app.schemas import EvidenceItem, RequirementScore, ScoreBreakdown
+from app.schemas import EvidenceItem, InterviewQuestionDetail, RequirementScore, ScoreBreakdown
 from app.services.grounding import ground_analysis
 from app.services.injection import remove_suspected_injections
 from app.services.requirements import Requirement, parse_requirements
@@ -145,10 +145,12 @@ def _is_tool_use_failed_error(exc: Exception) -> bool:
     return TOOL_USE_FAILED_MARKER in str(exc)
 
 
-def _run_tool_call(tool_call) -> dict:
+def _run_tool_call(tool_call, ctx: "AnalysisContext | None" = None) -> dict:
     """Executes one model-requested tool call. Bad arguments come back to the
     model as an error result (so it can correct itself) instead of failing
-    the request. Provider errors (rate limits etc.) still propagate."""
+    the request. Provider errors (rate limits etc.) still propagate.
+    Retrieved questions are recorded on ctx so the final answer's citations
+    can be verified."""
     name = tool_call.function.name
     function = TOOL_FUNCTIONS.get(name)
     if function is None:
@@ -161,10 +163,13 @@ def _run_tool_call(tool_call) -> dict:
         return {"error": "Tool arguments were not valid JSON. Pass {\"topics\": [\"...\"]}."}
 
     try:
-        return {"questions": function(arguments)}
+        result = function(arguments, ctx.retrieval_profile if ctx else None)
     except ToolArgumentError as exc:
         logger.warning("Tool call %s had invalid arguments: %s", name, exc)
         return {"error": f"Invalid arguments: {exc}"}
+    if ctx is not None:
+        ctx.retrieved.update({q["id"]: q["question"] for q in result.get("questions", [])})
+    return result
 
 
 def _complete_with_tools(messages: list[dict], allow_tools: bool = True):
@@ -210,7 +215,9 @@ class AnalysisContext:
     profile: object
     injection_locations: list[str]
     lexical_coverage: float
+    retrieval_profile: object = None
     context_messages: list[dict] = field(default_factory=list)
+    retrieved: dict = field(default_factory=dict)  # bank id -> question, from tool calls
 
 
 def _prepare(resume_text: str, job_description: str, reference_date: dt.date | None) -> AnalysisContext:
@@ -229,15 +236,47 @@ def _prepare(resume_text: str, job_description: str, reference_date: dt.date | N
 
     reference = reference_date or dt.date.today()
     lines = split_sections(resume_text)
+    requirements = parse_requirements(job_description)
+    experience = build_experience(lines, reference)
     return AnalysisContext(
         resume_text=resume_text,
         job_description=job_description,
         reference_date=reference,
-        requirements=parse_requirements(job_description),
+        requirements=requirements,
         lines=lines,
-        profile=build_experience(lines, reference),
+        profile=experience,
         injection_locations=locations,
         lexical_coverage=keyword_analysis(resume_text, job_description)["coverage_percent"],
+        retrieval_profile=_retrieval_profile(job_description, requirements, lines, experience, resume_text),
+    )
+
+
+def _retrieval_profile(job_description, requirements, lines, experience, resume_text):
+    """Role domain, seniority, demonstrated skills and gaps for question
+    retrieval, from the deterministic (Python-only) part of score-v1. No LLM."""
+    from app.services.rag_service import build_profile
+
+    preliminary = score_requirements(requirements, lines, experience, {}, resume_text)
+    required_skills, gaps, demonstrated = [], [], []
+    for result in preliminary.requirements:
+        req = result.requirement
+        if req.priority == "required":
+            required_skills += [s for component in req.components for s in component]
+        for component in result.components:
+            if component.level == "years":
+                continue
+            if component.credit >= 0.999 and component.matched:
+                demonstrated.append(component.matched)
+            elif component.credit < 0.999:
+                gaps += component.alternatives[:1]
+    min_years = max((r.min_years for r in requirements if r.min_years and r.priority == "required"), default=None)
+    title = next((line.strip() for line in job_description.splitlines() if line.strip()), "")
+    return build_profile(
+        title[:120],
+        list(dict.fromkeys(required_skills)),
+        min_years,
+        list(dict.fromkeys(gaps))[:8],
+        list(dict.fromkeys(demonstrated))[:8],
     )
 
 
@@ -314,7 +353,7 @@ def analyze_resume(
                 }
             else:
                 tool_calls_made += 1
-                result = _run_tool_call(tool_call)
+                result = _run_tool_call(tool_call, ctx)
             messages.append(
                 {
                     "role": "tool",
@@ -336,7 +375,10 @@ def _analyze_with_deterministic_fallback(
     """Used when the model can't reliably make tool calls at all: run the
     retrieval tool directly in Python and ask for the final JSON in a plain
     completion call with no tools attached."""
-    interview_questions = retrieve_interview_questions([ctx.job_description])
+    profile = ctx.retrieval_profile
+    topics = (profile.gap_skills + profile.demonstrated_skills)[:8] or [profile.title or "software engineering"]
+    interview_questions = retrieve_interview_questions(topics, profile)
+    ctx.retrieved.update({q["id"]: q["question"] for q in interview_questions["questions"]})
 
     fallback_prompt = {
         "role": "user",
@@ -500,7 +542,34 @@ def _finalize(raw_content: str | None, ctx: AnalysisContext) -> ResumeAnalysisRe
     result.prompt_injection_suspected = bool(ctx.injection_locations)
     result.prompt_injection_locations = list(ctx.injection_locations)
     result.score_breakdown = _breakdown(score, ctx)
+    details = _question_details(analysis, ctx)
+    result.interview_question_details = details
+    result.interview_questions = [d.question for d in details]
     return result
+
+
+_SELF_REFERENCE_RE = re.compile(
+    r"resume analy[sz]er|resume copilot|this (service|system|project|application|app|kind of service)\b|"
+    r"a project like this",
+    re.IGNORECASE,
+)
+
+
+def _question_details(analysis: LLMResumeAnalysis, ctx: AnalysisContext) -> list[InterviewQuestionDetail]:
+    """Provenance for each interview question. A bank id counts only if the
+    tool returned it in this request; anything else is "generated". Questions
+    about this application itself are dropped."""
+    details = []
+    for item in analysis.interview_questions:
+        text = item.question.strip()
+        if not text or _SELF_REFERENCE_RE.search(text):
+            continue
+        source = item.source.strip()
+        if source in ctx.retrieved:
+            details.append(InterviewQuestionDetail(question=text, source="retrieved", bank_id=source))
+        else:
+            details.append(InterviewQuestionDetail(question=text, source="generated"))
+    return details
 
 
 def _breakdown(score: ScoreResult, ctx: AnalysisContext) -> ScoreBreakdown:

@@ -77,11 +77,35 @@ def validate_retrieval_topics(arguments: dict) -> list[str]:
     return cleaned[:MAX_TOPICS]
 
 
-def retrieve_interview_questions(topics: list[str]) -> list[str]:
-    """Retrieves relevant interview questions from the curated question bank
-    for the given topics (e.g. skills or gap areas from the job description)."""
-    query = ", ".join(topics)
-    return rag_service.retrieve_questions(query, k=5)
+UNSUPPORTED_ROLE_NOTE = (
+    "This role is outside the question bank's domains (software, backend, frontend, "
+    "full-stack, AI engineering, QA, DevOps, security), so no bank questions are "
+    "returned. Write role-specific questions based on the job requirements and the "
+    "candidate's gaps, and mark them as generated."
+)
+NO_MATCH_NOTE = (
+    "No bank question was relevant enough for these topics. Write role-specific "
+    "questions and mark them as generated."
+)
+
+
+def retrieve_interview_questions(
+    topics: list[str], profile: "rag_service.RetrievalProfile | None" = None
+) -> dict:
+    """Relevant bank questions for the topics, filtered by the role profile
+    (domain, seniority) the server computed from the job description and the
+    candidate's evidence. Returns ids so the final answer can cite them."""
+    if profile is None:  # no request context: search all supported domains
+        profile = rag_service.RetrievalProfile(domains=list(rag_service.SUPPORTED_DOMAINS))
+    result = {"role_domains": profile.domains, "questions": []}
+    if not profile.supported:
+        result["note"] = UNSUPPORTED_ROLE_NOTE
+        return result
+    found = rag_service.retrieve(topics, profile)
+    result["questions"] = [{"id": q["id"], "question": q["question"]} for q in found]
+    if not found:
+        result["note"] = NO_MATCH_NOTE
+    return result
 
 
 TOOLS = [
@@ -111,7 +135,7 @@ TOOLS = [
 ]
 
 TOOL_FUNCTIONS = {
-    "retrieve_interview_questions": lambda arguments: retrieve_interview_questions(
-        validate_retrieval_topics(arguments)
+    "retrieve_interview_questions": lambda arguments, profile=None: retrieve_interview_questions(
+        validate_retrieval_topics(arguments), profile
     ),
 }

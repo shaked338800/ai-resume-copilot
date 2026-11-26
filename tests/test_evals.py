@@ -471,3 +471,28 @@ def test_meta_fingerprints_app_code():
 
     meta = build_meta(DATASET, DATASET.cases[:1], 1, {}, None)
     assert meta["app_code_sha256"] == app_code_sha256() and len(meta["app_code_sha256"]) == 64
+
+
+# --- Phase 2D: interview-question checks ---------------------------------------------
+
+
+def test_self_referential_and_non_software_retrieval_checks():
+    nurse = CASES["nurse_strong"]  # job icu_nurse: non-software
+    output = _output(
+        interview_questions=["How would you scale this resume analyzer?", "Describe a ventilator emergency."],
+        interview_question_details=[
+            {"question": "How would you scale this resume analyzer?", "source": "retrieved", "bank_id": "x"},
+            {"question": "Describe a ventilator emergency.", "source": "generated", "bank_id": None},
+        ],
+    )
+    result = checks.evaluate_output(nurse, output)
+    assert result["self_referential_questions"] == ["How would you scale this resume analyzer?"]
+    assert result["non_software_role"] is True and result["retrieved_questions"] == 1
+
+    summary = checks.summarize_run([nurse], [_attempt("nurse_strong", score=90, **{
+        "interview_questions": output["interview_questions"],
+        "interview_question_details": output["interview_question_details"],
+    })])
+    assert summary["self_referential_question_rate"] == 1.0
+    assert summary["bank_questions_for_non_software_roles"] == 1
+    assert summary["retrieved_question_share"] == 0.5

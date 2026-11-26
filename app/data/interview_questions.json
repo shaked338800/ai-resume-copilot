@@ -1,39 +1,1255 @@
-[
-  {"topic": "python", "question": "Can you walk me through how you'd optimize a slow Python function?"},
-  {"topic": "python", "question": "How do you handle memory management and garbage collection concerns in Python?"},
-  {"topic": "python", "question": "What's the difference between a list and a generator, and when would you use each?"},
-  {"topic": "python", "question": "How do you structure a Python project so it stays maintainable as it grows?"},
-  {"topic": "python", "question": "Tell me about a time you debugged a tricky production issue in a Python service."},
-  {"topic": "api", "question": "How do you design a REST API so it's easy for other teams to consume?"},
-  {"topic": "api", "question": "What's your approach to versioning an API that's already in production?"},
-  {"topic": "api", "question": "How do you validate and sanitize input on an API boundary?"},
-  {"topic": "api", "question": "Describe a time an API you built had to handle unexpected load."},
-  {"topic": "llm", "question": "How do you make LLM output reliably structured (e.g. valid JSON) in production?"},
-  {"topic": "llm", "question": "How would you evaluate whether a prompt change actually improved output quality?"},
-  {"topic": "llm", "question": "What's your strategy for controlling LLM API cost at scale?"},
-  {"topic": "llm", "question": "How do you handle an LLM provider outage or rate limiting gracefully?"},
-  {"topic": "llm", "question": "Walk me through how you'd add retrieval-augmented generation to an existing LLM feature."},
-  {"topic": "llm", "question": "How do you decide when a task needs an agent/tool-calling loop versus a single prompt?"},
-  {"topic": "llm", "question": "How would you keep an LLM's answers grounded and reduce hallucination?"},
-  {"topic": "rag", "question": "How do you decide what chunk size and retrieval strategy to use for a RAG pipeline?"},
-  {"topic": "rag", "question": "When would you reach for a vector database versus a simpler in-memory search?"},
-  {"topic": "rag", "question": "How do you keep a retrieval corpus up to date as source documents change?"},
-  {"topic": "cloud", "question": "How would you deploy this kind of service to AWS or GCP?"},
-  {"topic": "cloud", "question": "What's your experience with containerizing and deploying a Python service?"},
-  {"topic": "cloud", "question": "How do you approach cost monitoring for cloud-hosted AI workloads?"},
-  {"topic": "cloud", "question": "How would you design this system to handle a sudden spike in traffic?"},
-  {"topic": "testing", "question": "How do you test code that depends on a non-deterministic external API like an LLM?"},
-  {"topic": "testing", "question": "What's your approach to mocking external services in unit tests?"},
-  {"topic": "testing", "question": "How do you decide what's worth testing versus what's overkill for a small project?"},
-  {"topic": "system-design", "question": "How would you design this resume analyzer to support thousands of requests per minute?"},
-  {"topic": "system-design", "question": "What tradeoffs would you consider between a monolith and microservices for a project like this?"},
-  {"topic": "system-design", "question": "How would you add authentication and multi-tenancy to this service later?"},
-  {"topic": "system-design", "question": "How do you decide when a project needs a database versus staying stateless?"},
-  {"topic": "communication", "question": "How would you explain a technical architecture decision to a non-technical stakeholder?"},
-  {"topic": "communication", "question": "Tell me about a time you had to push back on a request from a client or product manager."},
-  {"topic": "communication", "question": "How do you gather requirements from a client who isn't sure what they want yet?"},
-  {"topic": "behavioral", "question": "Tell me about a time you shipped something under a tight deadline. What did you cut?"},
-  {"topic": "behavioral", "question": "Describe a time you disagreed with a technical decision made by a teammate."},
-  {"topic": "behavioral", "question": "Tell me about a mistake you made in a project and what you learned from it."},
-  {"topic": "behavioral", "question": "How do you prioritize when you have more requested features than time to build them?"}
-]
+{
+ "version": "2.0",
+ "notes": "Curated interview questions for software engineering roles. 'domains' controls which roles a question can be retrieved for; 'seniority' is junior | mid | senior | any; 'skills' are canonical names from app/services/skills.py. Questions must be generic: no references to this application.",
+ "questions": [
+  {
+   "id": "gen-debug-prod",
+   "topic": "debugging",
+   "domains": [
+    "general"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "Tell me about a time you debugged a tricky production issue. How did you find the root cause?"
+  },
+  {
+   "id": "gen-code-review",
+   "topic": "collaboration",
+   "domains": [
+    "general"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "What do you look for when reviewing a teammate's pull request?"
+  },
+  {
+   "id": "gen-tech-debt",
+   "topic": "engineering-practice",
+   "domains": [
+    "general"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you decide when to pay down technical debt versus ship new features?"
+  },
+  {
+   "id": "gen-estimate",
+   "topic": "planning",
+   "domains": [
+    "general"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "How do you estimate a task you've never done before, and what do you do when the estimate turns out wrong?"
+  },
+  {
+   "id": "gen-git-workflow",
+   "topic": "tooling",
+   "domains": [
+    "general"
+   ],
+   "seniority": "junior",
+   "skills": [
+    "git"
+   ],
+   "question": "Walk me through your Git workflow when working on a feature with other developers."
+  },
+  {
+   "id": "gen-learn-new",
+   "topic": "learning",
+   "domains": [
+    "general"
+   ],
+   "seniority": "junior",
+   "skills": [],
+   "question": "Tell me about a technology you had to learn quickly for a project. How did you approach it?"
+  },
+  {
+   "id": "gen-mistake",
+   "topic": "behavioral",
+   "domains": [
+    "general"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "Tell me about a mistake you made on a project and what you changed afterwards."
+  },
+  {
+   "id": "gen-disagree",
+   "topic": "behavioral",
+   "domains": [
+    "general"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "Describe a time you disagreed with a technical decision made by a teammate. How was it resolved?"
+  },
+  {
+   "id": "gen-deadline",
+   "topic": "behavioral",
+   "domains": [
+    "general"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "Tell me about a time you shipped something under a tight deadline. What did you cut, and why?"
+  },
+  {
+   "id": "gen-prioritize",
+   "topic": "behavioral",
+   "domains": [
+    "general"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you prioritize when you have more requested work than time to deliver it?"
+  },
+  {
+   "id": "gen-explain-nontech",
+   "topic": "communication",
+   "domains": [
+    "general"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "How would you explain a technical architecture decision to a non-technical stakeholder?"
+  },
+  {
+   "id": "gen-ambiguous-req",
+   "topic": "communication",
+   "domains": [
+    "general"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you handle requirements that are vague or keep changing?"
+  },
+  {
+   "id": "gen-mentoring",
+   "topic": "leadership",
+   "domains": [
+    "general"
+   ],
+   "seniority": "senior",
+   "skills": [],
+   "question": "How do you mentor less experienced engineers, and how do you know it's working?"
+  },
+  {
+   "id": "gen-design-review",
+   "topic": "leadership",
+   "domains": [
+    "general"
+   ],
+   "seniority": "senior",
+   "skills": [],
+   "question": "How do you run a technical design review so that it leads to a decision?"
+  },
+  {
+   "id": "gen-monolith-micro",
+   "topic": "system-design",
+   "domains": [
+    "general",
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "What trade-offs do you weigh when choosing between a monolith and microservices?"
+  },
+  {
+   "id": "gen-scale-spike",
+   "topic": "system-design",
+   "domains": [
+    "general",
+    "backend",
+    "devops"
+   ],
+   "seniority": "senior",
+   "skills": [],
+   "question": "How would you design a web service to handle a sudden 10x spike in traffic?"
+  },
+  {
+   "id": "gen-db-or-stateless",
+   "topic": "system-design",
+   "domains": [
+    "general",
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you decide whether a service needs a database or can stay stateless?"
+  },
+  {
+   "id": "gen-authn-multitenancy",
+   "topic": "system-design",
+   "domains": [
+    "general",
+    "backend",
+    "security"
+   ],
+   "seniority": "senior",
+   "skills": [],
+   "question": "How would you add authentication and multi-tenancy to an existing single-tenant service?"
+  },
+  {
+   "id": "be-rest-design",
+   "topic": "api",
+   "domains": [
+    "backend",
+    "fullstack"
+   ],
+   "seniority": "any",
+   "skills": [
+    "rest api"
+   ],
+   "question": "How do you design a REST API so that other teams find it easy to consume?"
+  },
+  {
+   "id": "be-api-versioning",
+   "topic": "api",
+   "domains": [
+    "backend",
+    "fullstack"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "rest api"
+   ],
+   "question": "How do you version an API that already has production clients?"
+  },
+  {
+   "id": "be-input-validation",
+   "topic": "api",
+   "domains": [
+    "backend",
+    "security"
+   ],
+   "seniority": "any",
+   "skills": [
+    "rest api"
+   ],
+   "question": "How do you validate and sanitize input at an API boundary?"
+  },
+  {
+   "id": "be-unexpected-load",
+   "topic": "api",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "Describe a time a service you built had to handle unexpected load. What happened?"
+  },
+  {
+   "id": "be-pagination",
+   "topic": "api",
+   "domains": [
+    "backend",
+    "fullstack"
+   ],
+   "seniority": "junior",
+   "skills": [
+    "rest api"
+   ],
+   "question": "How would you implement pagination for an endpoint that returns a large list?"
+  },
+  {
+   "id": "be-idempotency",
+   "topic": "api",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "senior",
+   "skills": [],
+   "question": "How do you make a payment or order API idempotent so retries don't create duplicates?"
+  },
+  {
+   "id": "be-sql-slow-query",
+   "topic": "databases",
+   "domains": [
+    "backend",
+    "fullstack"
+   ],
+   "seniority": "any",
+   "skills": [
+    "postgresql",
+    "sql"
+   ],
+   "question": "A query that used to be fast is now slow. How do you investigate and fix it?"
+  },
+  {
+   "id": "be-sql-indexes",
+   "topic": "databases",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "any",
+   "skills": [
+    "postgresql",
+    "sql"
+   ],
+   "question": "How do you decide which indexes to add to a relational database table?"
+  },
+  {
+   "id": "be-schema-migration",
+   "topic": "databases",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "postgresql"
+   ],
+   "question": "How do you run a schema migration on a large production table without downtime?"
+  },
+  {
+   "id": "be-transactions",
+   "topic": "databases",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "postgresql",
+    "sql"
+   ],
+   "question": "Explain transaction isolation levels and a bug you'd expect at the wrong level."
+  },
+  {
+   "id": "be-nosql-choice",
+   "topic": "databases",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "mongodb"
+   ],
+   "question": "When would you choose a document database like MongoDB over a relational database?"
+  },
+  {
+   "id": "be-caching",
+   "topic": "performance",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "redis"
+   ],
+   "question": "How would you add caching to a slow endpoint, and how do you handle cache invalidation?"
+  },
+  {
+   "id": "be-queue",
+   "topic": "messaging",
+   "domains": [
+    "backend",
+    "devops"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "kafka",
+    "message queue"
+   ],
+   "question": "When would you put a message queue such as Kafka or RabbitMQ between two services?"
+  },
+  {
+   "id": "be-queue-failures",
+   "topic": "messaging",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "senior",
+   "skills": [
+    "kafka",
+    "message queue"
+   ],
+   "question": "How do you handle poison messages and retries in a queue-based system?"
+  },
+  {
+   "id": "be-python-perf",
+   "topic": "python",
+   "domains": [
+    "backend",
+    "ai_engineering"
+   ],
+   "seniority": "any",
+   "skills": [
+    "python"
+   ],
+   "question": "Walk me through how you'd speed up a slow Python function."
+  },
+  {
+   "id": "be-python-generators",
+   "topic": "python",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "junior",
+   "skills": [
+    "python"
+   ],
+   "question": "What's the difference between a list and a generator in Python, and when would you use each?"
+  },
+  {
+   "id": "be-python-structure",
+   "topic": "python",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "python"
+   ],
+   "question": "How do you structure a Python codebase so it stays maintainable as it grows?"
+  },
+  {
+   "id": "be-django-orm",
+   "topic": "python",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "django"
+   ],
+   "question": "How do you avoid N+1 query problems with the Django ORM?"
+  },
+  {
+   "id": "be-fastapi-async",
+   "topic": "python",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "fastapi"
+   ],
+   "question": "When does async help in a FastAPI service, and when can it hurt?"
+  },
+  {
+   "id": "be-node-event-loop",
+   "topic": "javascript",
+   "domains": [
+    "backend",
+    "fullstack"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "node.js"
+   ],
+   "question": "How does the Node.js event loop work, and how can CPU-heavy code block it?"
+  },
+  {
+   "id": "be-go-concurrency",
+   "topic": "go",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "go"
+   ],
+   "question": "How do you use goroutines and channels safely, and how do you avoid leaks?"
+  },
+  {
+   "id": "be-grpc-vs-rest",
+   "topic": "api",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "grpc",
+    "rest api"
+   ],
+   "question": "When would you choose gRPC over REST for service-to-service communication?"
+  },
+  {
+   "id": "be-java-spring",
+   "topic": "java",
+   "domains": [
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "java"
+   ],
+   "question": "How do you manage transactions and error handling in a Java service?"
+  },
+  {
+   "id": "fe-react-state",
+   "topic": "react",
+   "domains": [
+    "frontend",
+    "fullstack"
+   ],
+   "seniority": "any",
+   "skills": [
+    "react"
+   ],
+   "question": "How do you decide whether state belongs in a component, a context, or a global store in React?"
+  },
+  {
+   "id": "fe-react-rerenders",
+   "topic": "react",
+   "domains": [
+    "frontend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "react"
+   ],
+   "question": "How do you find and fix unnecessary re-renders in a React application?"
+  },
+  {
+   "id": "fe-react-effects",
+   "topic": "react",
+   "domains": [
+    "frontend"
+   ],
+   "seniority": "junior",
+   "skills": [
+    "react"
+   ],
+   "question": "When should you use useEffect, and what are common mistakes with it?"
+  },
+  {
+   "id": "fe-typescript-types",
+   "topic": "typescript",
+   "domains": [
+    "frontend",
+    "fullstack"
+   ],
+   "seniority": "any",
+   "skills": [
+    "typescript"
+   ],
+   "question": "How do you use TypeScript types to prevent bugs in a frontend codebase?"
+  },
+  {
+   "id": "fe-a11y",
+   "topic": "accessibility",
+   "domains": [
+    "frontend"
+   ],
+   "seniority": "any",
+   "skills": [
+    "accessibility"
+   ],
+   "question": "How do you make an interactive component such as a modal or dropdown accessible?"
+  },
+  {
+   "id": "fe-a11y-testing",
+   "topic": "accessibility",
+   "domains": [
+    "frontend",
+    "qa"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "accessibility"
+   ],
+   "question": "How do you test a web page for accessibility issues?"
+  },
+  {
+   "id": "fe-css-layout",
+   "topic": "css",
+   "domains": [
+    "frontend"
+   ],
+   "seniority": "junior",
+   "skills": [
+    "css"
+   ],
+   "question": "How would you build a responsive layout that works on mobile and desktop?"
+  },
+  {
+   "id": "fe-css-architecture",
+   "topic": "css",
+   "domains": [
+    "frontend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "css",
+    "tailwind",
+    "sass"
+   ],
+   "question": "How do you keep CSS maintainable in a large application?"
+  },
+  {
+   "id": "fe-performance",
+   "topic": "performance",
+   "domains": [
+    "frontend"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "A page loads slowly on mobile. How do you diagnose and improve it?"
+  },
+  {
+   "id": "fe-graphql-client",
+   "topic": "api",
+   "domains": [
+    "frontend",
+    "fullstack"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "graphql"
+   ],
+   "question": "What are the trade-offs of using GraphQL on the client compared with REST?"
+  },
+  {
+   "id": "fe-component-library",
+   "topic": "design-systems",
+   "domains": [
+    "frontend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "storybook"
+   ],
+   "question": "How would you build and document a shared component library for several teams?"
+  },
+  {
+   "id": "fe-vue-vs-react",
+   "topic": "frameworks",
+   "domains": [
+    "frontend"
+   ],
+   "seniority": "any",
+   "skills": [
+    "vue",
+    "react",
+    "angular"
+   ],
+   "question": "What differences matter most when moving between Vue, Angular and React?"
+  },
+  {
+   "id": "fe-forms",
+   "topic": "react",
+   "domains": [
+    "frontend"
+   ],
+   "seniority": "junior",
+   "skills": [
+    "react"
+   ],
+   "question": "How do you handle form validation and error messages in a single-page application?"
+  },
+  {
+   "id": "fe-unit-test-components",
+   "topic": "testing",
+   "domains": [
+    "frontend",
+    "qa"
+   ],
+   "seniority": "any",
+   "skills": [
+    "jest",
+    "react"
+   ],
+   "question": "How do you unit test a React component that fetches data?"
+  },
+  {
+   "id": "fs-auth-flow",
+   "topic": "security",
+   "domains": [
+    "fullstack",
+    "backend",
+    "security"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "Walk me through how you'd implement login with sessions or tokens across frontend and backend."
+  },
+  {
+   "id": "fs-feature-end-to-end",
+   "topic": "delivery",
+   "domains": [
+    "fullstack"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "Describe a feature you built end to end, from database to UI. What would you do differently?"
+  },
+  {
+   "id": "fs-api-contract",
+   "topic": "api",
+   "domains": [
+    "fullstack"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "typescript",
+    "rest api"
+   ],
+   "question": "How do you keep frontend and backend in sync when an API contract changes?"
+  },
+  {
+   "id": "fs-nextjs-rendering",
+   "topic": "frameworks",
+   "domains": [
+    "fullstack",
+    "frontend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "next.js"
+   ],
+   "question": "When would you use server-side rendering versus client-side rendering?"
+  },
+  {
+   "id": "ai-structured-output",
+   "topic": "llm",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "How do you make LLM output reliably structured, for example valid JSON, in production?"
+  },
+  {
+   "id": "ai-eval-prompt",
+   "topic": "llm",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "How would you evaluate whether a prompt change actually improved output quality?"
+  },
+  {
+   "id": "ai-cost",
+   "topic": "llm",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you control LLM API cost as usage grows?"
+  },
+  {
+   "id": "ai-provider-outage",
+   "topic": "llm",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you handle an LLM provider outage or rate limit gracefully?"
+  },
+  {
+   "id": "ai-add-rag",
+   "topic": "rag",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "Walk me through adding retrieval-augmented generation to an existing LLM feature."
+  },
+  {
+   "id": "ai-agent-vs-prompt",
+   "topic": "llm",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you decide when a task needs an agent with tools rather than a single prompt?"
+  },
+  {
+   "id": "ai-hallucination",
+   "topic": "llm",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "How do you keep an LLM's answers grounded and reduce hallucination?"
+  },
+  {
+   "id": "ai-chunking",
+   "topic": "rag",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you choose chunk size and retrieval strategy for a RAG pipeline?"
+  },
+  {
+   "id": "ai-vector-db",
+   "topic": "rag",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "When would you use a vector database instead of a simple in-memory search?"
+  },
+  {
+   "id": "ai-fresh-corpus",
+   "topic": "rag",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "senior",
+   "skills": [],
+   "question": "How do you keep a retrieval corpus up to date as source documents change?"
+  },
+  {
+   "id": "ai-prompt-injection",
+   "topic": "security",
+   "domains": [
+    "ai_engineering",
+    "security"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How would you defend an LLM application against prompt injection?"
+  },
+  {
+   "id": "ai-model-eval-metrics",
+   "topic": "ml",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "any",
+   "skills": [
+    "machine learning"
+   ],
+   "question": "How do you choose evaluation metrics for a classification model with imbalanced classes?"
+  },
+  {
+   "id": "ai-overfitting",
+   "topic": "ml",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "junior",
+   "skills": [
+    "machine learning",
+    "scikit-learn"
+   ],
+   "question": "How do you detect and reduce overfitting in a machine learning model?"
+  },
+  {
+   "id": "ai-train-pipeline",
+   "topic": "ml",
+   "domains": [
+    "ai_engineering"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "pytorch",
+    "tensorflow"
+   ],
+   "question": "Walk me through how you'd train, validate and compare two deep learning models."
+  },
+  {
+   "id": "ai-model-serving",
+   "topic": "ml",
+   "domains": [
+    "ai_engineering",
+    "devops"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "docker"
+   ],
+   "question": "How would you serve a trained model behind an API and monitor it in production?"
+  },
+  {
+   "id": "ai-test-nondeterministic",
+   "topic": "testing",
+   "domains": [
+    "ai_engineering",
+    "qa"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you test code that depends on a non-deterministic model or external API?"
+  },
+  {
+   "id": "qa-test-pyramid",
+   "topic": "testing",
+   "domains": [
+    "qa",
+    "general"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "How do you decide what to cover with unit, integration and end-to-end tests?"
+  },
+  {
+   "id": "qa-flaky-tests",
+   "topic": "testing",
+   "domains": [
+    "qa"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "cypress",
+    "playwright",
+    "selenium"
+   ],
+   "question": "How do you investigate and fix flaky end-to-end tests?"
+  },
+  {
+   "id": "qa-mocking",
+   "topic": "testing",
+   "domains": [
+    "qa",
+    "backend"
+   ],
+   "seniority": "any",
+   "skills": [
+    "pytest",
+    "jest"
+   ],
+   "question": "When do you mock external services in tests, and what are the risks of mocking too much?"
+  },
+  {
+   "id": "qa-test-plan",
+   "topic": "testing",
+   "domains": [
+    "qa"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "How would you write a test plan for a new feature with unclear requirements?"
+  },
+  {
+   "id": "qa-bug-report",
+   "topic": "testing",
+   "domains": [
+    "qa"
+   ],
+   "seniority": "junior",
+   "skills": [],
+   "question": "What makes a bug report useful to the developer who has to fix it?"
+  },
+  {
+   "id": "qa-automation-strategy",
+   "topic": "testing",
+   "domains": [
+    "qa"
+   ],
+   "seniority": "senior",
+   "skills": [],
+   "question": "How would you introduce test automation to a team that only tests manually?"
+  },
+  {
+   "id": "qa-pytest-fixtures",
+   "topic": "testing",
+   "domains": [
+    "qa",
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "pytest"
+   ],
+   "question": "How do you use pytest fixtures to keep a test suite fast and readable?"
+  },
+  {
+   "id": "qa-ci-gates",
+   "topic": "testing",
+   "domains": [
+    "qa",
+    "devops"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "ci/cd"
+   ],
+   "question": "Which tests would you run on every pull request, and which on a schedule?"
+  },
+  {
+   "id": "do-containerize",
+   "topic": "containers",
+   "domains": [
+    "devops",
+    "backend"
+   ],
+   "seniority": "any",
+   "skills": [
+    "docker"
+   ],
+   "question": "Walk me through containerizing a web service with Docker. What do you watch out for?"
+  },
+  {
+   "id": "do-k8s-debug",
+   "topic": "kubernetes",
+   "domains": [
+    "devops"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "kubernetes"
+   ],
+   "question": "A pod keeps restarting in Kubernetes. How do you troubleshoot it?"
+  },
+  {
+   "id": "do-k8s-deploy",
+   "topic": "kubernetes",
+   "domains": [
+    "devops"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "kubernetes",
+    "helm"
+   ],
+   "question": "How do you roll out a new version on Kubernetes without downtime?"
+  },
+  {
+   "id": "do-k8s-scale",
+   "topic": "kubernetes",
+   "domains": [
+    "devops"
+   ],
+   "seniority": "senior",
+   "skills": [
+    "kubernetes"
+   ],
+   "question": "How do you operate many Kubernetes clusters safely, including upgrades?"
+  },
+  {
+   "id": "do-terraform-state",
+   "topic": "iac",
+   "domains": [
+    "devops"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "terraform"
+   ],
+   "question": "How do you manage Terraform state and avoid conflicts when several engineers change infrastructure?"
+  },
+  {
+   "id": "do-terraform-modules",
+   "topic": "iac",
+   "domains": [
+    "devops"
+   ],
+   "seniority": "senior",
+   "skills": [
+    "terraform"
+   ],
+   "question": "How do you design reusable Terraform modules for many teams?"
+  },
+  {
+   "id": "do-cicd-pipeline",
+   "topic": "ci-cd",
+   "domains": [
+    "devops",
+    "general"
+   ],
+   "seniority": "any",
+   "skills": [
+    "ci/cd",
+    "github actions",
+    "jenkins"
+   ],
+   "question": "Describe a CI/CD pipeline you built or maintained. What would you improve?"
+  },
+  {
+   "id": "do-aws-deploy",
+   "topic": "cloud",
+   "domains": [
+    "devops",
+    "backend"
+   ],
+   "seniority": "any",
+   "skills": [
+    "aws"
+   ],
+   "question": "How would you deploy a web service on AWS, and which services would you choose?"
+  },
+  {
+   "id": "do-aws-iam",
+   "topic": "cloud",
+   "domains": [
+    "devops",
+    "security"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "aws"
+   ],
+   "question": "How do you apply least-privilege IAM permissions in AWS?"
+  },
+  {
+   "id": "do-observability",
+   "topic": "observability",
+   "domains": [
+    "devops",
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [
+    "prometheus",
+    "grafana"
+   ],
+   "question": "What metrics, logs and traces would you set up for a new service, and which alerts?"
+  },
+  {
+   "id": "do-incident",
+   "topic": "operations",
+   "domains": [
+    "devops"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "Walk me through how you handle a production incident from alert to postmortem."
+  },
+  {
+   "id": "do-cloud-cost",
+   "topic": "cloud",
+   "domains": [
+    "devops"
+   ],
+   "seniority": "senior",
+   "skills": [
+    "aws",
+    "gcp",
+    "azure"
+   ],
+   "question": "How do you find and reduce unnecessary cloud spending?"
+  },
+  {
+   "id": "do-linux-debug",
+   "topic": "linux",
+   "domains": [
+    "devops"
+   ],
+   "seniority": "junior",
+   "skills": [
+    "linux"
+   ],
+   "question": "A Linux server is running out of disk space. How do you find out why?"
+  },
+  {
+   "id": "sec-owasp",
+   "topic": "appsec",
+   "domains": [
+    "security",
+    "backend"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "Which OWASP Top 10 risks matter most for a typical web API, and how do you prevent them?"
+  },
+  {
+   "id": "sec-sqli",
+   "topic": "appsec",
+   "domains": [
+    "security",
+    "backend"
+   ],
+   "seniority": "junior",
+   "skills": [
+    "sql"
+   ],
+   "question": "How does SQL injection work, and how do you prevent it?"
+  },
+  {
+   "id": "sec-xss",
+   "topic": "appsec",
+   "domains": [
+    "security",
+    "frontend"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "How do you prevent cross-site scripting in a web application?"
+  },
+  {
+   "id": "sec-secrets",
+   "topic": "appsec",
+   "domains": [
+    "security",
+    "devops"
+   ],
+   "seniority": "any",
+   "skills": [],
+   "question": "How should an application store and rotate secrets such as API keys?"
+  },
+  {
+   "id": "sec-threat-model",
+   "topic": "security",
+   "domains": [
+    "security"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "Walk me through threat modelling a new feature."
+  },
+  {
+   "id": "sec-incident",
+   "topic": "security",
+   "domains": [
+    "security"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How would you respond to a suspected credential leak?"
+  },
+  {
+   "id": "sec-pentest",
+   "topic": "security",
+   "domains": [
+    "security"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you scope and run a penetration test, and how do you report findings?"
+  },
+  {
+   "id": "sec-vuln-mgmt",
+   "topic": "security",
+   "domains": [
+    "security"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How do you prioritize vulnerabilities reported by a dependency scanner?"
+  },
+  {
+   "id": "sec-network",
+   "topic": "security",
+   "domains": [
+    "security",
+    "devops"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "How would you segment a cloud network to limit the impact of a compromised service?"
+  },
+  {
+   "id": "sec-authz",
+   "topic": "security",
+   "domains": [
+    "security",
+    "backend"
+   ],
+   "seniority": "mid",
+   "skills": [],
+   "question": "What's the difference between authentication and authorization, and how do you test authorization rules?"
+  },
+  {
+   "id": "sec-siem",
+   "topic": "security",
+   "domains": [
+    "security"
+   ],
+   "seniority": "senior",
+   "skills": [],
+   "question": "How would you build detection rules and reduce alert fatigue in a security operations team?"
+  }
+ ]
+}

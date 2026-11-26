@@ -50,7 +50,7 @@ Only what's actually implemented:
 - **Resume analysis** — resume + job description in, a structured fit breakdown out.
 - **PDF upload** — upload a real PDF instead of pasting text. Text extraction via `pypdf`; fails with a clean error instead of crashing if the PDF has no extractable text (e.g. a scanned image).
 - **Agent with tool calling** — the model can call tools mid-conversation before producing a final answer, using LiteLLM's OpenAI-style function calling. The loop itself is hand-rolled, not built on an agent framework.
-- **Lightweight RAG** — a curated bank of about 35 interview questions, embedded once and retrieved by cosine similarity. No vector database — the corpus is small enough that it doesn't need one.
+- **Lightweight, role-aware RAG** — a curated bank of 107 interview questions tagged by domain (backend, frontend, full-stack, AI engineering, QA, DevOps, security), seniority and skills. Retrieval filters by the role's domain and seniority (derived in Python from the job description), ranks with Gemini query/document embeddings plus a small boost for the candidate's skill gaps, and applies a calibrated relevance threshold. Roles outside software get no bank questions, so the model writes role-specific ones instead. Each question is labelled `retrieved` (with a verified bank id) or `generated`. Bank embeddings are precomputed and versioned, so there's no vector database and no per-startup embedding cost. See [docs/retrieval.md](docs/retrieval.md).
 - **Structured outputs** — every response is validated against a Pydantic schema before it leaves the API, and schema-valid but empty answers (no summary, no strengths or gaps) are rejected.
 - **Grounding checks against fabrication** — the prompt forbids inventing skills, metrics or experience, and each tailored bullet must quote its source from the resume. The server then verifies, in Python, that the quote really is in the resume *and* that the bullet itself adds no number or technology the resume doesn't mention (a real quote doesn't vouch for invented additions). Unverifiable bullets, strengths, and keywords not in the job description are removed and counted. This reduces fabrication; it doesn't eliminate it — invented claims made only of ordinary words can still pass.
 - **Evidence-based hybrid scoring (score-v1)** — each job requirement (required vs nice-to-have, with AND/OR alternatives) gets credit from the best resume evidence: demonstrated in work or projects, credential listed, only in a skills list, related technology only, or explicitly negated ("never used Kubernetes"). Years of experience come from merged, non-overlapping dated roles against a fixed reference date. The formula, weights and caps are documented in [docs/scoring.md](docs/scoring.md), and every response includes a `score_breakdown`.
@@ -134,12 +134,13 @@ app/
     skills.py                   skill vocabulary: aliases, category members, related technologies
     scoring.py                  score-v1: evidence levels, formula, caps, gaps
     provider_errors.py          classifies provider rate-limit / configuration errors
-    rag_service.py              embeds and searches the interview-question corpus
+    rag_service.py              role profile, filtering, ranking and threshold for interview questions
     pdf_service.py              PDF text extraction
   prompts/
     resume_analysis_prompt.py   the system/user prompt sent to the model
   data/
-    interview_questions.json    the RAG corpus
+    interview_questions.json    the curated interview-question bank (v2)
+    interview_question_embeddings.json   precomputed, versioned bank embeddings
 evals/                          evaluation framework: synthetic dataset, metrics,
                                  runner and reports (see evals/README.md)
 tests/                          pytest suite: one file per service module above,
@@ -290,7 +291,7 @@ JSON body:
 ```json
 { "resume_text": "...", "job_description": "..." }
 ```
-Returns the fields listed in What It Does, plus additive fields: `tailored_bullet_details` (each kept bullet with the verified resume quote it's based on), `removed_unsupported_items` (how many unverifiable items were removed), `prompt_injection_suspected` and `prompt_injection_locations`, and `score_breakdown` (scoring version, reference date, required/optional coverage, caps, and each requirement's level, credit and evidence; see [docs/scoring.md](docs/scoring.md)). `tailored_bullet_points` stays a list of plain strings. Resume text is limited to 20,000 characters on both endpoints.
+Returns the fields listed in What It Does, plus additive fields: `tailored_bullet_details` (each kept bullet with the verified resume quote it's based on), `removed_unsupported_items` (how many unverifiable items were removed), `prompt_injection_suspected` and `prompt_injection_locations`, and `score_breakdown` (scoring version, reference date, required/optional coverage, caps, and each requirement's level, credit and evidence; see [docs/scoring.md](docs/scoring.md)), and `interview_question_details` (each question's source: `retrieved` with its bank id, or `generated`). `tailored_bullet_points` stays a list of plain strings. Resume text is limited to 20,000 characters on both endpoints.
 
 **`POST /analyze/upload`**
 Multipart form with a `resume_pdf` file and a `job_description` field. Same response shape as `/analyze`.

@@ -91,11 +91,11 @@ def fake_retrieval(monkeypatch):
     records the topics it was called with."""
     seen = []
 
-    def retrieve(query, k=5):
-        seen.append(query)
-        return ["Canned question?"]
+    def retrieve(topics, profile, k=5):
+        seen.append(", ".join(topics))
+        return [{"id": "be-canned", "question": "Canned question?", "topic": "api", "similarity": 0.9}]
 
-    monkeypatch.setattr(tools.rag_service, "retrieve_questions", retrieve)
+    monkeypatch.setattr(tools.rag_service, "retrieve", retrieve)
     return seen
 
 
@@ -139,7 +139,8 @@ def test_analyze_resume_executes_retrieval_tool_then_returns_final_answer(
     assert result.summary.startswith("Solid")
     assert fake_retrieval == ["kubernetes"]
     tool_result = json.loads(_tool_messages(recorder)[0]["content"])
-    assert tool_result == {"questions": ["Canned question?"]}
+    assert tool_result["questions"] == [{"id": "be-canned", "question": "Canned question?"}]
+    assert "backend" in tool_result["role_domains"]
 
 
 def test_requirements_and_candidate_facts_are_sent_as_data(monkeypatch):
@@ -434,7 +435,9 @@ def test_analyze_resume_falls_back_to_direct_retrieval_when_tool_calling_keeps_f
 
     monkeypatch.setattr(ai_service.litellm, "completion", fake_completion)
     monkeypatch.setattr(
-        ai_service, "retrieve_interview_questions", lambda topics: ["Canned question?"]
+        ai_service,
+        "retrieve_interview_questions",
+        lambda topics, profile=None: {"role_domains": ["backend"], "questions": [{"id": "be-canned", "question": "Canned question?"}]},
     )
 
     assert ai_service.analyze_resume(RESUME, JOB_DESCRIPTION).summary.startswith("Solid")
@@ -448,7 +451,9 @@ def test_analyze_resume_fallback_still_raises_clean_502_if_final_answer_fails(mo
 
     monkeypatch.setattr(ai_service.litellm, "completion", fake_completion)
     monkeypatch.setattr(
-        ai_service, "retrieve_interview_questions", lambda topics: ["Canned question?"]
+        ai_service,
+        "retrieve_interview_questions",
+        lambda topics, profile=None: {"role_domains": ["backend"], "questions": [{"id": "be-canned", "question": "Canned question?"}]},
     )
 
     with pytest.raises(HTTPException) as exc_info:

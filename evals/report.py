@@ -22,6 +22,9 @@ _OVERALL_ROWS = [
     ("Analyses with gaps contradicting verified evidence", "gap_contradiction_rate", "pct"),
     ("Analyses with credited requirements lacking a verbatim quote", "credited_without_verified_quote_rate", "pct"),
     ("Lowest strong-match score", "strong_match_min_score", "int"),
+    ("Analyses with self-referential questions", "self_referential_question_rate", "pct"),
+    ("Bank questions given to non-software roles", "bank_questions_for_non_software_roles", "int"),
+    ("Interview questions taken from the bank", "retrieved_question_share", "pct"),
     ("Tokens per analysis", "tokens_per_analysis", "num"),
     ("LLM calls per analysis", "llm_calls_per_analysis", "num"),
 ]

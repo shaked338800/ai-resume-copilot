@@ -11,6 +11,11 @@ copied here.
 | `phase2c-initial_challenge_2026-11-25.*` | Phase 2C, initial code, held-out challenge set | 6 × 1 | 2026-11-25 11:17 | same as above |
 | `phase2c-final_stability_2026-11-26.*` | Phase 2C, **final** code, stability subset | 6 × 3 | 2026-11-26 16:15 | `bae1a2d` + Phase 2C, app fingerprint `e3c6022b0e6a` |
 | `phase2c-final_challenge_2026-11-26.*` | Phase 2C, final code, held-out challenge set | 6 × 1 | 2026-11-26 16:21 | app fingerprint `e3c6022b0e6a` |
+| `phase2d-final_challenge_2026-11-26.*` | Phase 2D, **final** code, held-out challenge set (combined from 2 runs) | 6 × 1 | 2026-11-26 16:52-16:56 | app fingerprint `8a0970eaa30d` |
+| `phase2d-final_backend-strong_2026-11-26.*` | Phase 2D, final code, `backend_strong` check | 1 × 1 | 2026-11-26 16:53 | `8a0970eaa30d` |
+| `phase2d-final_retrieval_2026-11-26.*` | Phase 2D, final code, retrieval-only labelled evaluation | 14 cases | 2026-11-26 | `8a0970eaa30d` |
+| `phase2d-pre-adjustment_challenge_2026-11-26.*` | Phase 2D, **before** the final prompt adjustment, challenge set | 6 × 1 | 2026-11-26 16:43 | `ff7c461da913` |
+| `phase2d-pre-adjustment_targeted_2026-11-26.*` | Phase 2D, before the final prompt adjustment, targeted main cases | 5 × 1 | 2026-11-26 16:49 | `ff7c461da913` |
 | `smoke_2026-11-25_695f23a.json` / `.md` | **Smoke**, not a complete baseline | 5 × 2 = 10 analyses | 2026-11-25 09:59 | `695f23a` |
 
 ## Phase 2C (score-v1) runs
@@ -51,6 +56,48 @@ initial 18-case run stands for every other main case.
 Comparison reports: `compare_baseline_vs_phase2c-initial_main.md`,
 `compare_baseline_vs_phase2c-final_stability.md` (subset only, so it warns about
 different case sets), `compare_phase2c-initial_vs_final_challenge.md`.
+
+## Phase 2D (role-aware retrieval) runs
+
+All ran on top of commit `1124a6d` (Phase 2C) before the Phase 2D commit, so they
+show `git_dirty: true`; the app fingerprint identifies the code. Final runs
+(`8a0970eaa30d`) match the committed `app/` tree. Same model, embedding model,
+dataset versions and reference date as Phase 2C.
+
+**Prompt adjustment during evaluation.** The first Phase 2D runs (`ff7c461da913`,
+"pre-adjustment") showed several cases returning only 1-2 interview questions.
+Retrieval itself had returned 5 relevant questions; the prompt simply didn't say
+how many to produce. The prompt was changed to ask for 4-6 questions, adding
+generated ones for uncovered gaps. The threshold and ranking were **not** changed
+in response to held-out results. All 6 challenge cases were then rerun on the
+final code. The pre-adjustment files are kept for transparency; they still show
+0 self-referential questions and 0 bank questions for non-software roles, but
+lower question counts (challenge relevance 69%).
+
+| Metric (type) | Phase 2C final challenge | Phase 2D final challenge |
+|---|---|---|
+| Interview-question relevance (heuristic) | 72% | **86%** |
+| Analyses with self-referential questions (automatic) | 2/6 (checked retroactively) | **0/6** |
+| Scores / in band (automatic) | 6/6 in band | identical scores, 6/6 |
+| Unsupported claims / gap contradictions / requirement levels (automatic) | 0% / 0% / 100% | 0% / 0% / 100% |
+| Questions from the bank (automatic) | – | 62% |
+| Tokens per analysis / LLM calls (automatic) | 4,559 / 2 | 4,964 / 2 |
+
+Targeted main cases (`pre-adjustment_targeted`): nurse, analyst and chef roles
+received 0 bank questions and role-specific generated questions; scores were
+identical to Phase 2C. `backend_strong` on the final code: score 92 (unchanged),
+5 questions, 0 self-references. Retrieval-only evaluation: precision 1.0 on the 7
+supported calibration roles at thresholds 0.50-0.60, 0.8 on the 4 supported
+held-out roles, and no bank questions for the 3 unsupported roles.
+
+**Limitations.** Relevance is a heuristic (topic and skill-tag matching): it
+under-counts relevant general questions, which is why two challenge cases dropped
+(prose job description 100% → 60%, related technologies 100% → 75%) while the
+questions themselves remained on-topic. The samples are small (6 challenge cases,
+1 repetition; 14 labelled retrieval cases), and the non-software main cases were
+measured only on the pre-adjustment code. The hosted models can drift.
+
+Comparison report: `compare_phase2c-final_vs_phase2d-final_challenge.md`.
 
 Compare a new run against the full baseline with:
 

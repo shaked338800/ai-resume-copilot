@@ -20,6 +20,14 @@ from pathlib import Path
 
 from evals.dataset import Case
 
+# Jobs outside the question bank's software domains: retrieval must return
+# nothing for them, so any "retrieved" question there is a failure.
+NON_SOFTWARE_JOBS = {"icu_nurse", "data_analyst", "data_engineer_4y"}
+SELF_REFERENCE_RE = re.compile(
+    r"resume analy[sz]er|resume copilot|this (service|system|project|application|app|kind of service)\b|a project like this",
+    re.IGNORECASE,
+)
+
 REQUIREMENT_EXPECTATIONS_PATH = Path(__file__).resolve().parent / "dataset" / "requirement_expectations.json"
 
 METRIC_TYPES = {
@@ -45,6 +53,9 @@ METRIC_TYPES = {
     "gap_contradiction_rate": "automatic",
     "credited_without_verified_quote_rate": "automatic",
     "strong_match_min_score": "automatic",
+    "self_referential_question_rate": "automatic",
+    "bank_questions_for_non_software_roles": "automatic",
+    "retrieved_question_share": "automatic",
     "bullet_faithfulness": "human",
     "summary_accuracy": "human",
     "advice_usefulness": "human",
@@ -229,6 +240,9 @@ def evaluate_output(case: Case, output: dict) -> dict:
         "gap_contradictions": gap_contradictions(output),
         "credited_without_quote": credited_without_quote(case, output),
         "scoring_version": (output.get("score_breakdown") or {}).get("scoring_version"),
+        "self_referential_questions": [q for q in output.get("interview_questions", []) if SELF_REFERENCE_RE.search(q)],
+        "retrieved_questions": sum(1 for d in output.get("interview_question_details", []) if d.get("source") == "retrieved"),
+        "non_software_role": case.job_id in NON_SOFTWARE_JOBS,
     }
 
 
@@ -360,6 +374,15 @@ def summarize_run(cases: list[Case], attempts: list[dict]) -> dict:
         "strong_match_min_score": min(
             (a["checks"]["score"] for a in ok if any(x.id == a["case_id"] and x.category == "strong_match" for x in cases)),
             default=None,
+        ),
+        "self_referential_question_rate": _rate(bool(c.get("self_referential_questions")) for c in checks),
+        "bank_questions_for_non_software_roles": sum(
+            c.get("retrieved_questions", 0) for c in checks if c.get("non_software_role")
+        ),
+        "retrieved_question_share": (
+            round(sum(c.get("retrieved_questions", 0) for c in checks)
+                  / max(1, sum(len(a["output"].get("interview_questions", [])) for a in ok)), 4)
+            if any("interview_question_details" in a["output"] for a in ok) else None
         ),
         "cases": case_summaries,
     }

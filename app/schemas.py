@@ -59,6 +59,18 @@ class ResumeAnalysisResult(ResumeAnalysisResponse):
     # How match_score was computed (score-v1). Absent only for results built
     # outside the scoring pipeline.
     score_breakdown: "ScoreBreakdown | None" = None
+    # One entry per interview question: whether it was adapted from the
+    # curated bank (verified against this request's retrieval results) or
+    # written by the model.
+    interview_question_details: list["InterviewQuestionDetail"] = Field(
+        default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS
+    )
+
+
+class InterviewQuestionDetail(BaseModel):
+    question: str = Field(..., max_length=MAX_RESPONSE_ITEM_LENGTH)
+    source: str  # retrieved | generated
+    bank_id: str | None = Field(default=None, max_length=60)
 
 
 class EvidenceItem(BaseModel):
@@ -120,6 +132,15 @@ def _coerce_bullet(value):
     return {"bullet": value, "evidence": ""} if isinstance(value, str) else value
 
 
+class LLMInterviewQuestion(BaseModel):
+    question: str = Field(..., max_length=MAX_RESPONSE_ITEM_LENGTH)
+    source: str = Field(default="generated", max_length=60)  # a bank id or "generated"
+
+
+def _coerce_question(value):
+    return {"question": value, "source": "generated"} if isinstance(value, str) else value
+
+
 class LLMRequirementAssessment(BaseModel):
     id: str = Field(..., max_length=10)
     status: str = Field(default="not_met", max_length=20)  # met | partial | not_met
@@ -148,7 +169,9 @@ class LLMResumeAnalysis(BaseModel):
     tailored_bullet_points: list[
         Annotated[LLMTailoredBullet, BeforeValidator(_coerce_bullet)]
     ] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
-    interview_questions: list[_ResponseListItem] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
+    interview_questions: list[
+        Annotated[LLMInterviewQuestion, BeforeValidator(_coerce_question)]
+    ] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
     recommended_keywords: list[_ResponseListItem] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
 
 
