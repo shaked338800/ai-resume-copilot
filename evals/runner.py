@@ -210,14 +210,16 @@ def _git(*args: str) -> str | None:
 
 def app_code_sha256() -> str:
     """Fingerprint of the evaluated application code (app/, excluding caches),
-    so a run identifies the exact code even when the working tree is dirty."""
+    so a run identifies the exact code even when the working tree is dirty.
+    Platform-independent: paths use "/" and line endings are normalized to
+    LF, so the same commit fingerprints identically on Windows and macOS."""
     import hashlib
 
     digest = hashlib.sha256()
     for path in sorted((REPO_ROOT / "app").rglob("*")):
         if path.is_file() and "__pycache__" not in path.parts:
-            digest.update(str(path.relative_to(REPO_ROOT)).encode())
-            digest.update(path.read_bytes())
+            digest.update(path.relative_to(REPO_ROOT).as_posix().encode())
+            digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return digest.hexdigest()
 
 

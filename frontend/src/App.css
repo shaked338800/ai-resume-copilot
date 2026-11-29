@@ -343,9 +343,13 @@ button:disabled {
 
 .overview-head {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
   gap: 32px;
   align-items: center;
+}
+
+.overview-action {
+  align-self: start;
 }
 
 .score {
@@ -775,8 +779,49 @@ button:disabled {
   border-color: var(--line-strong);
 }
 
+/* Secondary actions (download report, copy all): quiet until hovered. */
+.ghost-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.ghost-button:hover,
+.ghost-button:focus-visible {
+  color: var(--text);
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
+}
+
+.ghost-button[aria-busy="true"] {
+  cursor: progress;
+}
+
+.ghost-button.is-copied,
 .copy-button.is-copied {
   color: var(--met);
+}
+
+.ghost-button.is-failed,
+.copy-button.is-failed {
+  color: var(--missing);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .question-card {
@@ -894,6 +939,10 @@ button:disabled {
   .overview-head {
     grid-template-columns: 1fr;
     gap: 16px;
+  }
+
+  .overview-action {
+    justify-self: start;
   }
 
   .score {

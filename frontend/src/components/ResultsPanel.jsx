@@ -1,12 +1,8 @@
 import { useRef, useState } from "react";
 import ScoreOverview from "./ScoreOverview";
-import { ChatIcon, CheckIcon, CopyIcon, EditIcon, GapIcon, QuoteIcon } from "./Icons";
-
-// Gaps arrive as "Requirement (reason)"; show the reason as secondary text.
-function splitGap(text) {
-  const match = text.match(/^(.*\S)\s+\((.+)\)$/);
-  return match ? { main: match[1], detail: match[2] } : { main: text, detail: "" };
-}
+import { CopyButton, DownloadReportButton } from "./ActionButtons";
+import { ChatIcon, CheckIcon, EditIcon, GapIcon, QuoteIcon } from "./Icons";
+import { bulletsOf, questionSourceLabel, questionsOf, splitGap, stripListMarker } from "../analysis";
 
 function EmptyNote({ children }) {
   return <p className="empty-note">{children}</p>;
@@ -55,33 +51,28 @@ function FitTab({ strengths, gaps }) {
   );
 }
 
-// Copies one bullet; the button label confirms for a moment, then resets.
-function CopyButton({ text }) {
-  const [state, setState] = useState("idle"); // idle | copied | failed
-  const timer = useRef(null);
+function escapeHtml(text) {
+  return text.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+}
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setState("copied");
-    } catch {
-      setState("failed");
-    }
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setState("idle"), 1600);
-  }
-
-  const label = state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "Copy";
+// All bullets at once: one "• " line each as plain text, plus a real list as
+// HTML so Word or Google Docs paste them as bullet points.
+function CopyAllButton({ bullets }) {
+  const lines = bullets.map((b) => stripListMarker(b.bullet));
+  const text = lines.map((line) => `• ${line}`).join("\n");
+  const html = `<ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`;
   return (
-    <button
-      type="button"
-      className={`copy-button${state === "copied" ? " is-copied" : ""}`}
-      onClick={copy}
-      aria-label={state === "idle" ? `Copy bullet: ${text}` : label}
-    >
-      {state === "copied" ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-      <span aria-live="polite">{label}</span>
-    </button>
+    <CopyButton
+      text={text}
+      html={html}
+      label="Copy all"
+      copiedLabel={`Copied ${lines.length} bullets`}
+      ariaLabel={`Copy all ${lines.length} rewritten bullets`}
+      className="ghost-button"
+    />
   );
 }
 
@@ -89,18 +80,21 @@ function EditsTab({ suggestions, bullets, keywords }) {
   return (
     <div className="tab-stack">
       <section aria-labelledby="bullets-title">
-        <h3 id="bullets-title" className="section-title">Rewritten resume bullets</h3>
+        <div className="section-head">
+          <h3 id="bullets-title" className="section-title">Rewritten resume bullets</h3>
+          {bullets.length > 1 && <CopyAllButton bullets={bullets} />}
+        </div>
         <p className="section-lede">Each one restates something already in your resume, worded for this job.</p>
         {bullets.length ? (
           <ul className="bullet-cards">
             {bullets.map((b, i) => (
               <li key={i} className="bullet-card">
                 <p className="bullet-text">{b.bullet}</p>
-                <CopyButton text={b.bullet} />
+                <CopyButton text={stripListMarker(b.bullet)} ariaLabel={`Copy bullet: ${b.bullet}`} />
                 {b.evidence && (
                   <p className="bullet-evidence">
                     <QuoteIcon size={14} />
-                    <span>Based on: {b.evidence.replace(/^[-•*]\s*/, "")}</span>
+                    <span>Based on: {stripListMarker(b.evidence)}</span>
                   </p>
                 )}
               </li>
@@ -150,10 +144,8 @@ function InterviewTab({ questions }) {
           <li key={i} className="question-card">
             <span className="question-number" aria-hidden="true">{i + 1}</span>
             <p className="question-text">{q.question}</p>
-            {q.source && (
-              <span className="question-source">
-                {q.source === "retrieved" ? "From our question bank" : "Written for this role"}
-              </span>
+            {questionSourceLabel(q.source) && (
+              <span className="question-source">{questionSourceLabel(q.source)}</span>
             )}
           </li>
         ))}
@@ -167,14 +159,8 @@ export default function ResultsPanel({ result }) {
   const gaps = result.gaps ?? [];
   const suggestions = result.resume_improvement_suggestions ?? [];
   const keywords = result.recommended_keywords ?? [];
-  // Newer API versions add evidence and question provenance; fall back to
-  // the plain string lists when they're absent.
-  const bullets = result.tailored_bullet_details?.length
-    ? result.tailored_bullet_details
-    : (result.tailored_bullet_points ?? []).map((bullet) => ({ bullet, evidence: "" }));
-  const questions = result.interview_question_details?.length
-    ? result.interview_question_details
-    : (result.interview_questions ?? []).map((question) => ({ question, source: null }));
+  const bullets = bulletsOf(result);
+  const questions = questionsOf(result);
 
   const tabs = [
     { id: "fit", label: "Strengths and gaps", icon: CheckIcon, count: strengths.length + gaps.length },
@@ -200,6 +186,7 @@ export default function ResultsPanel({ result }) {
         summary={result.summary}
         breakdown={result.score_breakdown}
         injectionSuspected={result.prompt_injection_suspected}
+        action={<DownloadReportButton result={result} />}
       />
 
       <div className="details">

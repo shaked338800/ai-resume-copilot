@@ -83,6 +83,15 @@ def _text(value) -> str:
     return "\n".join(value) if isinstance(value, list) else value
 
 
+def content_sha256(data: bytes) -> str:
+    """SHA-256 of file content with line endings normalized to LF.
+
+    Git may check text files out with CRLF line endings (core.autocrlf on
+    Windows), so hashing raw bytes would fingerprint the same committed file
+    differently per platform. LF files hash exactly as their raw bytes do."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
 def load_dataset(path: Path = DATASET_PATH) -> Dataset:
     raw_bytes = Path(path).read_bytes()
     data = json.loads(raw_bytes)
@@ -123,7 +132,7 @@ def load_dataset(path: Path = DATASET_PATH) -> Dataset:
 
     dataset = Dataset(
         version=data.get("dataset_version", "unknown"),
-        sha256=hashlib.sha256(raw_bytes).hexdigest(),
+        sha256=content_sha256(raw_bytes),
         cases=cases,
     )
     validate_dataset(dataset)

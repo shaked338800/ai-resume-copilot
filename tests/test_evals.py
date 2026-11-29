@@ -407,6 +407,30 @@ def test_main_dataset_fingerprint_is_unchanged():
     assert DATASET.sha256 == "213a4bea32cc068cd64047af479e2c12220a0c8088f6adb85eddd70873d5111b"
 
 
+def test_dataset_fingerprint_ignores_line_endings(tmp_path):
+    # A Windows checkout (core.autocrlf) has CRLF line endings; the fingerprint
+    # must match the LF file it came from.
+    from evals.dataset import DATASET_PATH
+
+    lf = DATASET_PATH.read_bytes().replace(b"\r\n", b"\n")
+    (tmp_path / "lf.json").write_bytes(lf)
+    (tmp_path / "crlf.json").write_bytes(lf.replace(b"\n", b"\r\n"))
+    assert load_dataset(tmp_path / "lf.json").sha256 == load_dataset(tmp_path / "crlf.json").sha256
+
+
+def test_app_code_fingerprint_ignores_line_endings_and_path_separators(tmp_path, monkeypatch):
+    from evals import runner
+
+    (tmp_path / "app" / "services").mkdir(parents=True)
+    (tmp_path / "app" / "services" / "a.py").write_bytes(b"x = 1\ny = 2\n")
+    monkeypatch.setattr(runner, "REPO_ROOT", tmp_path)
+    lf = runner.app_code_sha256()
+    (tmp_path / "app" / "services" / "a.py").write_bytes(b"x = 1\r\ny = 2\r\n")
+    assert runner.app_code_sha256() == lf
+    expected = __import__("hashlib").sha256(b"app/services/a.py" + b"x = 1\ny = 2\n").hexdigest()
+    assert lf == expected
+
+
 def test_challenge_dataset_loads_and_is_separate_from_main():
     challenge = load_dataset(CHALLENGE_PATH)
     assert len(challenge.cases) >= 5

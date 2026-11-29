@@ -1,38 +1,13 @@
 import { AlertIcon, QuoteIcon } from "./Icons";
-
-// Score bands are presentation only; the score itself comes from the API.
-const BANDS = [
-  { max: 39, label: "Weak match", tone: "missing" },
-  { max: 59, label: "Partial match", tone: "partial" },
-  { max: 79, label: "Good match", tone: "accent" },
-  { max: 100, label: "Strong match", tone: "met" },
-];
-
-function bandFor(score) {
-  return BANDS.find((band) => score <= band.max) ?? BANDS[BANDS.length - 1];
-}
-
-function stateOf(requirement) {
-  if (requirement.credit >= 0.999) return "met";
-  if (requirement.credit > 0) return "partial";
-  return "missing";
-}
-
-const STATE_LABEL = { met: "Met", partial: "Partly met", missing: "Missing" };
-
-function countStates(requirements) {
-  return requirements.reduce(
-    (counts, r) => ({ ...counts, [stateOf(r)]: counts[stateOf(r)] + 1 }),
-    { met: 0, partial: 0, missing: 0 },
-  );
-}
-
-function coverageSentence(counts, total) {
-  const parts = [`${counts.met} of ${total} met`];
-  if (counts.partial) parts.push(`${counts.partial} partly met`);
-  if (counts.missing) parts.push(`${counts.missing} missing`);
-  return parts.join(", ");
-}
+import {
+  STATE_LABEL,
+  bandFor,
+  clampScore,
+  countStates,
+  coverageSentence,
+  stateOf,
+  supportingQuote,
+} from "../analysis";
 
 function CoverageBar({ requirements, label }) {
   const total = requirements.reduce((sum, r) => sum + (r.weight || 1), 0);
@@ -57,7 +32,7 @@ function RequirementDetails({ requirements }) {
       <ul className="requirement-list">
         {requirements.map((r) => {
           const state = stateOf(r);
-          const quote = r.evidence?.find((e) => e.relation !== "negated")?.quote || r.transferable?.[0]?.quote;
+          const quote = supportingQuote(r);
           return (
             <li key={r.id} className="requirement-row">
               <span className={`state-pill is-${state}`}>{STATE_LABEL[state]}</span>
@@ -69,7 +44,7 @@ function RequirementDetails({ requirements }) {
                 {quote && (
                   <p className="requirement-quote">
                     <QuoteIcon size={14} />
-                    <span>{quote.replace(/^[-•*]\s*/, "")}</span>
+                    <span>{quote}</span>
                   </p>
                 )}
                 {!quote && r.note && <p className="requirement-note">{r.note}</p>}
@@ -82,8 +57,8 @@ function RequirementDetails({ requirements }) {
   );
 }
 
-export default function ScoreOverview({ score, summary, breakdown, injectionSuspected }) {
-  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+export default function ScoreOverview({ score, summary, breakdown, injectionSuspected, action }) {
+  const clamped = clampScore(score);
   const band = bandFor(clamped);
   const requirements = breakdown?.requirements ?? [];
   const required = requirements.filter((r) => r.priority === "required");
@@ -104,6 +79,7 @@ export default function ScoreOverview({ score, summary, breakdown, injectionSusp
           </h2>
           <p className="overview-summary">{summary}</p>
         </div>
+        {action && <div className="overview-action">{action}</div>}
       </div>
 
       {required.length > 0 && (

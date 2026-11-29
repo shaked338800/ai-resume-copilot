@@ -59,6 +59,8 @@ Only what's actually implemented:
 - **Deterministic fallback** — if tool calling keeps failing after retries, the app runs the retrieval directly in Python (no LLM involved) and asks the model for the final JSON with no tools attached, so one flaky step doesn't fail the whole request.
 - **Friendly error handling** — malformed model output, provider rate limits, and provider configuration problems (rejected API key, unknown or retired model) are caught and turned into a clean, readable message instead of a raw exception string. Rate limits are told apart: a temporary per-minute limit ("wait about 20 seconds"), an exhausted daily quota, or a single request that's too large.
 - **React frontend** — one page: upload form, loading/error states, results view. No routing, no state management library.
+- **PDF report export** — "Download report" builds a printable PDF of the analysis (score, requirement breakdown with evidence, strengths and gaps, suggestions, rewritten bullets, interview questions, disclaimer) entirely in the browser with jsPDF; nothing extra is sent anywhere. Hebrew and mixed Hebrew/English text is laid out right-to-left using jsPDF's Unicode bidi engine, with bracket pairing added on top. A Unicode font (Arimo, SIL OFL 1.1) is downloaded only when a report contains text the built-in PDF font can't show. Limitations: scripts Arimo doesn't cover (Chinese, Japanese, Korean, Arabic) appear as `?`; Hebrew vowel marks may be misplaced; text copied *out of* a Hebrew PDF comes out in display order rather than reading order; on iOS Safari the PDF may open in a viewer instead of downloading.
+- **Copy all bullets** — copies every rewritten bullet at once, as `• ` lines plus an HTML list so Word and Google Docs paste real bullet points. "Copied" appears only after the browser confirms the write; a rejected write, or one that doesn't finish within 3 seconds, shows "Copy failed". Limitations: browsers only allow clipboard access on HTTPS or `localhost` (opening the dev server by LAN IP shows "Copy failed"), and a write that completes after the 3-second limit is still reported as failed.
 - **FastAPI backend** — the API itself, with CORS enabled so the frontend can call it from a different port.
 
 ---
@@ -152,7 +154,11 @@ frontend/
   src/
     App.jsx                     top-level state (idle / loading / error / success)
     api.js                      the fetch call to /analyze/upload
-    components/                 UploadForm, ResultsPanel, MatchScoreMeter
+    analysis.js                 display helpers shared by the results view and the PDF
+    reportPdf.js                client-side PDF report (loaded on demand)
+    reportFonts.js              Unicode font for non-Latin reports (loaded only when needed)
+    components/                 UploadForm, ResultsPanel, ScoreOverview, ActionButtons, Icons
+  public/licenses/              licenses of fonts served with the site
 ```
 
 ---
@@ -312,6 +318,8 @@ Multipart form with a `resume_pdf` file and a `job_description` field. Same resp
 
 MIT.
 
+The PDF report can embed the Arimo font (© The Arimo Project Authors), licensed under the SIL Open Font License 1.1 and distributed via `@expo-google-fonts/arimo`. The license is served with the site at [`frontend/public/licenses/Arimo-OFL-1.1.txt`](frontend/public/licenses/Arimo-OFL-1.1.txt).
+
 ---
 
 ## Acknowledgements
@@ -319,5 +327,7 @@ MIT.
 - [LiteLLM](https://github.com/BerriAI/litellm) — made switching LLM providers a config change instead of a rewrite.
 - [FastAPI](https://fastapi.tiangolo.com/) — request validation and docs for free.
 - [React](https://react.dev/) — the frontend.
+- [jsPDF](https://github.com/parallax/jsPDF) — client-side PDF generation, including its Unicode bidi engine.
+- [Arimo](https://github.com/googlefonts/arimo) — the Unicode font used for Hebrew PDF reports.
 - [Groq](https://groq.com/) — free-tier inference for the agent.
 - [Google Gemini](https://ai.google.dev/) — free-tier embeddings for the RAG retriever.

@@ -266,3 +266,29 @@ not tuned to individual evaluation cases, and the held-out challenge set
   verification and the topical-overlap check).
 - Injection screening is pattern-based. Paraphrased injections can get through;
   text they add to the skills section earns at most listed credit.
+
+## Pending issues
+
+### Scoped years can contradict the strengths (found in Phase 3B)
+
+**Status:** open; not fixed in Phase 3B (scoring engine unchanged).
+
+**Symptom:** for the synthetic resume in `tests/synthetic_data.py` against its
+job description, the report lists the strength "4 years of Python backend
+development with FastAPI" while the gaps say "4+ years of backend development
+in Python (about 0.0 years found for 4+ required)", and the R1 years cap
+(max score 60) is applied - even though `overall_professional_years` is 5.07.
+
+**Cause:** the requirement's years scope is `["backend", "python"]`.
+`role_matches_scope` counts a role only if the role's own text mentions every
+scope group, and the `backend` domain is satisfied only by the literal word
+"backend". Neither role ("Software Engineer, Northwind Analytics", "Junior
+Developer, Contoso Labs") contains it - the word appears only in the resume
+headline and summary - so both roles are excluded despite FastAPI, Django and
+REST API work, and scoped years become 0.0. The strengths list comes from the
+model, which reads the headline, so the two disagree.
+
+**To decide when fixing:** whether domain scopes should also be satisfied by
+domain-typical skills (e.g. web frameworks and REST APIs for "backend"), by the
+resume headline/summary, or both - and how to keep that from over-crediting.
+Add the case to the eval challenge set before changing the rule.

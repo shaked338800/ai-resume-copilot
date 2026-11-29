@@ -103,3 +103,11 @@ export const CopyIcon = (props) => (
     <path d="M5 15V5a2 2 0 0 1 2-2h8" />
   </Svg>
 );
+
+export const DownloadIcon = (props) => (
+  <Svg {...props}>
+    <path d="M12 4v11" />
+    <path d="M7 10.5l5 5 5-5" />
+    <path d="M5 19.5h14" />
+  </Svg>
+);

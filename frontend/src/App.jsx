@@ -4,6 +4,7 @@ import UploadForm from "./components/UploadForm";
 import ResultsPanel from "./components/ResultsPanel";
 import { LogoMark, AlertIcon } from "./components/Icons";
 import { analyzeResumeUpload } from "./api";
+import { DISCLAIMER } from "./analysis";
 
 export default function App() {
   const [status, setStatus] = useState("idle"); // idle | loading | error | success
@@ -81,10 +82,7 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        <p>
-          Scores reflect what your resume shows, not your real-world ability. Review every suggestion before
-          using it.
-        </p>
+        <p>{DISCLAIMER}</p>
       </footer>
     </div>
   );
