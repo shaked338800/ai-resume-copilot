@@ -5,6 +5,7 @@
 import { jsPDF } from "jspdf";
 import {
   DISCLAIMER,
+  INJECTION_NOTICE,
   STATE_LABEL,
   bandFor,
   bulletsOf,
@@ -413,7 +414,7 @@ function drawScore(w, result) {
     w.block(
       [
         {
-          text: "Some text looked like instructions to an AI system. It was ignored and didn't affect the score.",
+          text: INJECTION_NOTICE,
           size: 9.5,
           style: "italic",
           color: TONE.partial.ink,
@@ -478,7 +479,9 @@ function drawRequirementGroup(w, title, requirements) {
     const parts = [{ text: r.text, size: 10.5, indent }];
     if (quote) {
       parts.push({ text: `“${quote}”`, size: 9.5, style: "italic", color: MUTED, indent, gapBefore: 2 });
-    } else if (r.note) {
+    }
+    // A partly met "X and Y" also says which part is missing.
+    if (r.note && (!quote || state === "partial")) {
       parts.push({ text: r.note, size: 9.5, color: MUTED, indent, gapBefore: 2 });
     }
     w.block(parts, { marker: pill(w, state), gapAfter: 9 });

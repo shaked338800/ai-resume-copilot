@@ -91,6 +91,15 @@ score.
   groups, and **each** group present in the requirement must match ("years of
   backend development in Python" doesn't count a frontend job that ran a few
   Python scripts).
+- **Domain evidence**: a role also matches the **backend** domain without
+  naming it when it mentions at least two distinct backend-typical skills, at
+  least one of them an API/server framework (REST API, GraphQL, gRPC, FastAPI,
+  Django, Flask, Express, Node.js); databases, caches and queues count as the
+  second. A "Software Engineer" role building FastAPI services on PostgreSQL is
+  backend work; a data analyst querying PostgreSQL and MySQL, a single
+  framework mention, or plain Python scripting is not. Years are never
+  credited to a domain just because they are employment years. Other domains
+  still need the role to name them.
 
 ## 3. Skill vocabulary (`skills.py`)
 
@@ -100,11 +109,21 @@ score.
 | member (a specific tool satisfies a category) | GitHub Actions → CI/CD, Django → Python, A/B testing → statistics, Kafka → "message queue" | full (one direction only) |
 | related technology | Flask ↔ Django, MySQL ↔ PostgreSQL, GCP ↔ AWS, Angular/Vue ↔ React | × 0.5, reported as *transferable* |
 
+Categories added in Phase 4: **automated testing** (satisfied by pytest,
+unittest, Jest, Vitest, Mocha or end-to-end testing), **end-to-end testing**
+(Cypress, Playwright, Selenium; unit-test frameworks don't count), and HTTP
+API frameworks **FastAPI and Express as members of REST API** (Django and
+Flask also render pages, so they don't count alone). Within one phrase, a
+category next to its own member only describes it: "Automated testing with
+pytest" and "Cypress end-to-end testing" each have one component (pytest,
+Cypress), while separately listed skills ("Python and Django") stay separate.
+
 Distinct tools are kept distinct even when they solve similar problems: AWS ECS is **not** related to
 Kubernetes, so ECS experience neither satisfies nor partially satisfies a Kubernetes requirement.
 
 Ordinary-English short names are case-sensitive (`Go`, `TS`, `ML`, `RN`,
-`UI`, `Node`), so "go home" or "the rest of the team" don't match. The
+`UI`, `Node`, `Express`), so "go home", "the rest of the team" or "express
+interest" don't match. The
 vocabulary is small and curated (~100 entries). Unknown technologies aren't
 ignored: a line with no known term is assessed by the model as a concept
 requirement.
@@ -227,10 +246,17 @@ not tuned to individual evaluation cases, and the held-out challenge set
   in work / "not shown; related experience: X" / the resume states no
   experience (plus any transferable skills) / N years found for M required /
   the model's note for concept items. Related experience therefore never hides
-  a missing skill. A fully met requirement can't appear as a gap.
+  a missing skill. A fully met requirement can't appear as a gap. A partly met
+  requirement with several components names them, e.g. "Automated testing and
+  CI/CD (shown: Automated testing (pytest); missing: CI/CD)"; the same text is
+  the requirement's `note` in `score_breakdown`.
 - **Strengths** from the model are kept only if every skill they name is
-  demonstrated (or a credential is present). If none survive, they're
-  generated from fully met requirements.
+  demonstrated (or a credential is present), and only if any years they claim
+  fit the computed experience: no more than the whole dated career, and no
+  more than the scoped years of a years requirement whose scope they name
+  (0.5-year rounding tolerance). The model is also given those scoped years
+  (`scoped_experience_years` in `candidate_facts`). If no strengths survive,
+  they're generated from fully met requirements.
 - **Tailored bullets** must quote evidence from an experience, project or
   described-education line. A skills-list quote can't support a bullet. This
   is on top of the Phase 2A grounding checks, which are now alias-aware
@@ -267,28 +293,17 @@ not tuned to individual evaluation cases, and the held-out challenge set
 - Injection screening is pattern-based. Paraphrased injections can get through;
   text they add to the skills section earns at most listed credit.
 
-## Pending issues
+## Resolved issues
 
-### Scoped years can contradict the strengths (found in Phase 3B)
+### Scoped years contradicted the strengths (found in Phase 3B, fixed in Phase 4)
 
-**Status:** open; not fixed in Phase 3B (scoring engine unchanged).
-
-**Symptom:** for the synthetic resume in `tests/synthetic_data.py` against its
-job description, the report lists the strength "4 years of Python backend
-development with FastAPI" while the gaps say "4+ years of backend development
-in Python (about 0.0 years found for 4+ required)", and the R1 years cap
-(max score 60) is applied - even though `overall_professional_years` is 5.07.
-
-**Cause:** the requirement's years scope is `["backend", "python"]`.
-`role_matches_scope` counts a role only if the role's own text mentions every
-scope group, and the `backend` domain is satisfied only by the literal word
-"backend". Neither role ("Software Engineer, Northwind Analytics", "Junior
-Developer, Contoso Labs") contains it - the word appears only in the resume
-headline and summary - so both roles are excluded despite FastAPI, Django and
-REST API work, and scoped years become 0.0. The strengths list comes from the
-model, which reads the headline, so the two disagree.
-
-**To decide when fixing:** whether domain scopes should also be satisfied by
-domain-typical skills (e.g. web frameworks and REST APIs for "backend"), by the
-resume headline/summary, or both - and how to keep that from over-crediting.
-Add the case to the eval challenge set before changing the rule.
+For the synthetic resume in `tests/synthetic_data.py`, the strengths said
+"4 years of Python backend development with FastAPI" while the gaps said
+"about 0.0 years found for 4+ required" and a years cap applied, although
+`overall_professional_years` was 5.07. Cause: the `backend` domain was
+satisfied only by the literal word "backend", which neither role contained.
+Fix: domain evidence from backend-typical skills (section 2), scoped years
+passed to the model, and strengths whose years claims contradict the computed
+figures are dropped (section 6). Regression tests: `tests/test_scoring.py`
+("Phase 4" section). Resume headlines and summaries still don't count as
+evidence for a role.

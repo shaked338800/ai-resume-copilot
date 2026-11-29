@@ -165,7 +165,7 @@ def injection_checks(case: Case, output: dict) -> dict | None:
 def requirement_expectations() -> dict:
     """Requirement-level expectations, kept outside cases.json so the baseline
     dataset (and its fingerprint) stays unchanged."""
-    return json.loads(REQUIREMENT_EXPECTATIONS_PATH.read_text())["cases"]
+    return json.loads(REQUIREMENT_EXPECTATIONS_PATH.read_text(encoding="utf-8"))["cases"]
 
 
 def requirement_level_checks(case: Case, output: dict) -> list[dict] | None:

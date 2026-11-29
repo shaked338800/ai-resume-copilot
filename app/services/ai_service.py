@@ -37,6 +37,7 @@ from app.services.resume_profile import (
     line_demonstrates,
     line_for_quote,
     merged_years,
+    scoped_years,
     split_sections,
 )
 from app.services.scoring import (
@@ -46,6 +47,7 @@ from app.services.scoring import (
     mentions_not_only_negated,
     score_requirements,
     strength_supported,
+    years_claim_consistent,
 )
 from app.services.tools import (
     TOOL_FUNCTIONS,
@@ -300,6 +302,13 @@ def _prompt_data(ctx: AnalysisContext) -> tuple[list[dict], dict]:
             {"role": role.header[:120], "years": round((role.end - role.start).days / 365.25, 1)}
             for role in ctx.profile.roles
         ],
+        # Years counted for each "N+ years of X" requirement: only roles that
+        # show X count, so these can be lower than the total career length.
+        "scoped_experience_years": [
+            {"requirement": r.text[:200], "years_found": scoped_years(ctx.profile, set(r.years_scope))[0]}
+            for r in ctx.requirements
+            if r.min_years is not None and r.years_scope
+        ],
         "notes": ctx.profile.notes,
     }
     return requirements, facts
@@ -519,8 +528,14 @@ def _finalize(raw_content: str | None, ctx: AnalysisContext) -> ResumeAnalysisRe
         ctx.resume_text,
     )
 
-    # Strengths may only name skills the resume demonstrates.
-    strengths = [s for s in result.strengths if strength_supported(s, ctx.lines)]
+    # Strengths may only name skills the resume demonstrates, and may not
+    # claim more years than the deterministic experience figures support.
+    strengths = [
+        s
+        for s in result.strengths
+        if strength_supported(s, ctx.lines)
+        and years_claim_consistent(s, score.requirements, score.overall_years)
+    ]
     removed += len(result.strengths) - len(strengths)
     if not strengths:
         strengths = [

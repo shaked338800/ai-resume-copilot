@@ -235,6 +235,11 @@ def score_requirements(
                 result.credit = sum(c.credit for c in comps) / len(comps)
                 result.listed_credit = sum(c.listed_credit for c in comps) / len(comps)
                 result.level = _requirement_level(comps, result.credit)
+            if result.level == "partial":
+                # Shown with the requirement, so a partly met "X and Y" says
+                # which part is missing.
+                summary = component_summary(result)
+                result.note = summary[:1].upper() + summary[1:] + "." if summary else ""
             # Direct evidence only; a negating line is shown with relation
             # "negated" so it's clear why the requirement scored 0.
             result.evidence = [
@@ -321,6 +326,44 @@ def _overall_years(profile: ExperienceProfile) -> float:
 # --- evidence-based gaps and strengths ---------------------------------------------
 
 
+def _component_label(req: Requirement, comp: ComponentResult) -> str:
+    """The requirement's own wording for a component ("CI/CD"), falling back
+    to its canonical name."""
+    for mention in skills.find_mentions(req.text):
+        if mention.canonical in comp.alternatives:
+            return mention.text
+    return comp.alternatives[0]
+
+
+def component_summary(result: RequirementResult) -> str:
+    """For a requirement with several skill components that is only partly
+    met, which components are shown and which are missing, e.g.
+    "shown: Automated testing (pytest); missing: CI/CD". Empty when there is
+    nothing to tell apart (one component, or none shown at all)."""
+    comps = [c for c in result.components if c.level != "years"]
+    if len(comps) < 2:
+        return ""
+    req = result.requirement
+
+    def label(c: ComponentResult) -> str:
+        name = _component_label(req, c)
+        return f"{name} ({c.matched})" if c.matched and c.matched not in c.alternatives else name
+
+    shown = [label(c) for c in comps if c.credit >= 0.999]
+    partly = [label(c) for c in comps if 0 < c.credit < 0.999]
+    missing = [_component_label(req, c) for c in comps if c.credit == 0]
+    if not shown and not partly:
+        return ""
+    parts = []
+    if shown:
+        parts.append("shown: " + ", ".join(shown))
+    if partly:
+        parts.append("partly shown: " + ", ".join(partly))
+    if missing:
+        parts.append("missing: " + ", ".join(missing))
+    return "; ".join(parts)
+
+
 def gaps_from_results(results: list[RequirementResult]) -> list[str]:
     gaps = []
     for r in results:
@@ -337,6 +380,8 @@ def gaps_from_results(results: list[RequirementResult]) -> list[str]:
             detail = f"about {r.years_found:.1f} years found for {req.min_years:g}+ required"
         elif r.level == "listed":
             detail = "listed, but not shown in work or project experience"
+        elif r.level == "partial" and component_summary(r):
+            detail = component_summary(r)
         elif r.level == "partial":
             related = sorted({c.matched for c in r.components if c.relation == "related" and c.matched})
             detail = f"not shown; related experience: {', '.join(related)}" if related else "only partly shown"
@@ -356,6 +401,33 @@ def mentions_not_only_negated(text: str, lines: list[Line]) -> bool:
         if skills.kind(mention.canonical) == "domain":
             continue
         if find_evidence(lines, mention.canonical).full is None:
+            return False
+    return True
+
+
+_YEARS_CLAIM_RE = re.compile(r"(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
+YEARS_CLAIM_TOLERANCE = 0.5  # rounding: "5 years" for 4.6 computed years is fine
+
+
+def years_claim_consistent(text: str, results: list[RequirementResult], overall_years: float) -> bool:
+    """False if text claims more years than the resume's dates support: more
+    than the whole dated career, or more than the computed years for a years
+    requirement whose scope the text names (e.g. "4 years of Python backend"
+    when the scorer found 0.0 years of backend Python). Keeps model-written
+    strengths from contradicting the deterministic score and gaps."""
+    claims = [float(m.group(1)) for m in _YEARS_CLAIM_RE.finditer(text)]
+    if not claims:
+        return True
+    claimed = max(claims)
+    if claimed > overall_years + YEARS_CLAIM_TOLERANCE:
+        return False
+    mentioned = {m.canonical for m in skills.find_mentions(text)}
+    for r in results:
+        scope = r.requirement.years_scope
+        if r.years_found is None or not scope:
+            continue
+        names_scope = all(mentioned & skills.satisfying_skills(s) for s in scope)
+        if names_scope and claimed > r.years_found + YEARS_CLAIM_TOLERANCE:
             return False
     return True
 

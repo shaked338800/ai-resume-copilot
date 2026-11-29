@@ -11,7 +11,7 @@ SELF_REFERENCE_RE = r"resume analyzer|resume copilot|this (service|system|projec
 
 
 def load_cases() -> list[dict]:
-    return json.loads(RETRIEVAL_CASES_PATH.read_text())["cases"]
+    return json.loads(RETRIEVAL_CASES_PATH.read_text(encoding="utf-8"))["cases"]
 
 
 def profile_for(case: dict) -> rag_service.RetrievalProfile:

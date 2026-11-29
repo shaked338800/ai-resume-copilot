@@ -197,11 +197,17 @@ def merged_years(roles: list[Role]) -> float:
 def role_matches_scope(role: Role, scope: set[str]) -> bool:
     """A role counts toward "N years of <scope>" if it mentions every scope
     group: domains (backend, ICU, ...) and technologies are separate groups,
-    and within a group any satisfying skill counts."""
+    and within a group any satisfying skill counts. A domain is also shown by
+    enough domain-typical skills in the role (skills.DOMAIN_EVIDENCE), so a
+    "Software Engineer" role building FastAPI services on PostgreSQL counts as
+    backend work. Roles without such evidence still don't count: years are
+    never credited to a domain just because they're employment years."""
     found = {m.canonical for m in skills.find_mentions(role.text)}
     domains = {s for s in scope if skills.kind(s) == "domain"}
     techs = scope - domains
-    domain_ok = not domains or any(found & skills.satisfying_skills(d) for d in domains)
+    domain_ok = not domains or any(
+        found & skills.satisfying_skills(d) or skills.domain_evidenced(d, found) for d in domains
+    )
     tech_ok = not techs or any(found & skills.satisfying_skills(t) for t in techs)
     return domain_ok and tech_ok
 

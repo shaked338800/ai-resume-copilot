@@ -1,5 +1,6 @@
 import { AlertIcon, QuoteIcon } from "./Icons";
 import {
+  INJECTION_NOTICE,
   STATE_LABEL,
   bandFor,
   clampScore,
@@ -37,17 +38,17 @@ function RequirementDetails({ requirements }) {
             <li key={r.id} className="requirement-row">
               <span className={`state-pill is-${state}`}>{STATE_LABEL[state]}</span>
               <div className="requirement-body">
-                <p className="requirement-text">
+                <p className="requirement-text" dir="auto">
                   {r.text}
                   {r.priority === "optional" && <span className="requirement-optional"> (nice to have)</span>}
                 </p>
                 {quote && (
                   <p className="requirement-quote">
                     <QuoteIcon size={14} />
-                    <span>{quote}</span>
+                    <span dir="auto">{quote}</span>
                   </p>
                 )}
-                {!quote && r.note && <p className="requirement-note">{r.note}</p>}
+                {r.note && (!quote || state === "partial") && <p className="requirement-note" dir="auto">{r.note}</p>}
               </div>
             </li>
           );
@@ -77,7 +78,7 @@ export default function ScoreOverview({ score, summary, breakdown, injectionSusp
           <h2 id="overview-title" className={`band-label is-${band.tone}`}>
             {band.label}
           </h2>
-          <p className="overview-summary">{summary}</p>
+          <p className="overview-summary" dir="auto">{summary}</p>
         </div>
         {action && <div className="overview-action">{action}</div>}
       </div>
@@ -119,7 +120,7 @@ export default function ScoreOverview({ score, summary, breakdown, injectionSusp
       {injectionSuspected && (
         <p className="overview-notice">
           <AlertIcon size={16} />
-          Some text looked like instructions to an AI system. It was ignored and didn't affect the score.
+          {INJECTION_NOTICE}
         </p>
       )}
     </section>

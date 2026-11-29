@@ -579,3 +579,136 @@ def test_pipeline_reports_transferable_separately(monkeypatch):
     assert react.level == "negated" and react.credit == 0
     assert [t.matched for t in react.transferable] == ["vue"]
     assert [e.relation for e in react.evidence] == ["negated"]
+
+
+# --- Phase 4: domain evidence, compound requirements, years consistency ------------------
+
+
+def test_backend_years_count_roles_with_backend_evidence_but_no_backend_word():
+    # Neither role says "backend"; both show backend work (an API framework
+    # plus a second backend skill), so both count toward backend Python years.
+    resume = """EXPERIENCE
+Software Engineer, A (Jan 2020 - Jan 2023)
+- Built FastAPI services on PostgreSQL
+Software Engineer, B (Jan 2023 - Jan 2025)
+- Maintained Django apps and integrated third-party REST APIs
+"""
+    profile = build_experience(split_sections(resume), REF)
+    assert scoped_years(profile, {"backend", "python"})[0] == pytest.approx(5.0, abs=0.01)
+
+
+def test_backend_domain_needs_more_than_one_skill_and_a_core_backend_skill():
+    resume = """EXPERIENCE
+Data Analyst, A (Jan 2018 - Jan 2021)
+- Queried PostgreSQL and MySQL to build revenue reports
+Developer, B (Jan 2021 - Jan 2023)
+- Built a FastAPI prototype
+Software Engineer, C (Jan 2023 - Jan 2025)
+- Wrote Python scripts for data cleanup
+"""
+    profile = build_experience(split_sections(resume), REF)
+    # Databases only (no core backend skill), a single framework mention, and
+    # plain Python scripting are not enough evidence of backend work.
+    assert scoped_years(profile, {"backend"})[0] == 0
+    assert scoped_years(profile, set())[0] == pytest.approx(7.0, abs=0.01)  # career years unchanged
+
+
+def test_documented_contradiction_is_fixed_for_the_synthetic_resume():
+    from tests.synthetic_data import JOB_DESCRIPTION, RESUME
+
+    result = _score(RESUME, JOB_DESCRIPTION)
+    years_req = next(r for r in result.requirements if r.requirement.min_years)
+    assert years_req.years_found == pytest.approx(result.overall_years, abs=0.01)
+    assert years_req.credit == 1.0
+    assert not result.caps_applied
+    assert not any("years found" in g for g in gaps_from_results(result.requirements))
+
+
+def test_api_frameworks_demonstrate_rest_apis():
+    jd = "Requirements:\n- Experience designing and building REST APIs"
+    express = _score("EXPERIENCE\nDev, X (2020 - present)\n- Built HTTP APIs with Express for payments", jd)
+    fastapi = _score("EXPERIENCE\nDev, X (2020 - present)\n- Developed FastAPI services", jd)
+    assert express.requirements[0].credit == 1.0 and express.requirements[0].level == "demonstrated"
+    assert fastapi.requirements[0].credit == 1.0
+    # Django renders pages too, so on its own it isn't REST API evidence.
+    django = _score("EXPERIENCE\nDev, X (2020 - present)\n- Maintained Django apps", jd)
+    assert django.requirements[0].credit == 0
+
+
+def test_express_as_an_ordinary_word_is_not_the_framework():
+    assert skills.canonical("Express") == "express"
+    assert skills.canonical("express.js") == "express"
+    assert not any(m.canonical == "express" for m in skills.find_mentions("I'd like to express my interest"))
+
+
+def test_compound_requirement_reports_shown_and_missing_parts():
+    result = _score(
+        "EXPERIENCE\nDev, X (2020 - present)\n- Wrote pytest suites for the billing service",
+        "Requirements:\n- Automated testing and CI/CD",
+    )
+    req = result.requirements[0]
+    assert [c.alternatives for c in req.components] == [["automated testing"], ["ci/cd"]]
+    assert req.credit == 0.5 and req.level == "partial"
+    assert req.note == "Shown: Automated testing (pytest); missing: CI/CD."
+    assert gaps_from_results(result.requirements) == [
+        "Automated testing and CI/CD (shown: Automated testing (pytest); missing: CI/CD)"
+    ]
+
+
+def test_category_next_to_its_own_tool_is_not_a_separate_component():
+    # "Automated testing with pytest" asks for pytest; Jest doesn't half-satisfy it.
+    reqs = parse_requirements("Requirements:\n- Automated testing with pytest\n- Cypress end-to-end testing")
+    assert [r.components for r in reqs] == [[["pytest"]], [["cypress"]]]
+    jest_only = _score("EXPERIENCE\nDev, X (2020 - present)\n- Wrote Jest unit tests", "Requirements:\n- Automated testing with pytest")
+    assert jest_only.requirements[0].credit == 0
+    # Separately listed skills stay separate.
+    assert parse_requirements("Requirements:\n- Python and Django")[0].components == [["python"], ["django"]]
+
+
+def test_unit_test_frameworks_do_not_show_end_to_end_testing():
+    jd = "Requirements:\n- End-to-end testing"
+    assert _score("EXPERIENCE\nDev, X (2020 - present)\n- Wrote Jest unit tests", jd).requirements[0].credit == 0
+    assert _score("EXPERIENCE\nDev, X (2020 - present)\n- Wrote Playwright tests", jd).requirements[0].credit == 1.0
+
+
+def test_years_claims_must_match_deterministic_years():
+    from app.services.scoring import years_claim_consistent
+
+    resume = """EXPERIENCE
+Frontend Developer, A (Jan 2019 - Jan 2025)
+- Built React components
+Backend Engineer, B (Jan 2025 - Nov 2026)
+- Built Python APIs with FastAPI
+"""
+    result = _score(resume, "Requirements:\n- 4+ years of backend development in Python")
+    assert result.requirements[0].years_found < 2  # only role B is backend Python
+    check = lambda text: years_claim_consistent(text, result.requirements, result.overall_years)  # noqa: E731
+    assert not check("5 years of Python backend development")  # contradicts the scoped years
+    assert not check("12 years of software experience")  # more than the whole career
+    assert check("Over 7 years of software development")  # whole career, ~7.9 years
+    assert check("6 years of React development")  # no years requirement covers React
+    assert check("Built FastAPI services")  # no years claim
+
+
+def test_pipeline_drops_strengths_that_contradict_experience_years(monkeypatch):
+    resume = "EXPERIENCE\nBackend Engineer, A (Jan 2023 - present)\n- Built Python APIs with FastAPI on PostgreSQL"
+    jd = "Requirements:\n- 5+ years of backend development in Python"
+    model_output = {
+        "summary": "Backend engineer with FastAPI and PostgreSQL experience.",
+        "strengths": ["8 years of Python backend development", "FastAPI services on PostgreSQL"],
+    }
+    seen = {}
+
+    def completion(**kwargs):
+        seen["messages"] = kwargs["messages"]
+        return _fake_completion(model_output)(**kwargs)
+
+    monkeypatch.setattr(ai_service.litellm, "completion", completion)
+
+    result = ai_service.analyze_resume(resume, jd, reference_date=REF)
+
+    assert result.strengths == ["FastAPI services on PostgreSQL"]
+    assert any("years found for 5+ required" in g for g in result.gaps)
+    # The model is told the scoped figure, not just the career length.
+    facts = next(m["content"] for m in seen["messages"] if '"professional_experience_years"' in m["content"])
+    assert '"scoped_experience_years"' in facts and "5+ years of backend development in Python" in facts

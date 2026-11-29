@@ -19,7 +19,7 @@ function FitTab({ strengths, gaps }) {
         {strengths.length ? (
           <ul className="item-list">
             {strengths.map((item, i) => (
-              <li key={i} className="item is-met">{item}</li>
+              <li key={i} className="item is-met" dir="auto">{item}</li>
             ))}
           </ul>
         ) : (
@@ -37,8 +37,8 @@ function FitTab({ strengths, gaps }) {
               const { main, detail } = splitGap(gap);
               return (
                 <li key={i} className={`item ${gap.startsWith("Red flag") ? "is-missing" : "is-partial"}`}>
-                  <span>{main}</span>
-                  {detail && <span className="item-detail">{detail}</span>}
+                  <span dir="auto">{main}</span>
+                  {detail && <span className="item-detail" dir="auto">{detail}</span>}
                 </li>
               );
             })}
@@ -89,12 +89,12 @@ function EditsTab({ suggestions, bullets, keywords }) {
           <ul className="bullet-cards">
             {bullets.map((b, i) => (
               <li key={i} className="bullet-card">
-                <p className="bullet-text">{b.bullet}</p>
+                <p className="bullet-text" dir="auto">{b.bullet}</p>
                 <CopyButton text={stripListMarker(b.bullet)} ariaLabel={`Copy bullet: ${b.bullet}`} />
                 {b.evidence && (
                   <p className="bullet-evidence">
                     <QuoteIcon size={14} />
-                    <span>Based on: {stripListMarker(b.evidence)}</span>
+                    <span>Based on: <bdi>{stripListMarker(b.evidence)}</bdi></span>
                   </p>
                 )}
               </li>
@@ -110,7 +110,7 @@ function EditsTab({ suggestions, bullets, keywords }) {
           <h3 id="suggestions-title" className="section-title">Suggestions</h3>
           <ul className="item-list">
             {suggestions.map((item, i) => (
-              <li key={i} className="item is-accent">{item}</li>
+              <li key={i} className="item is-accent" dir="auto">{item}</li>
             ))}
           </ul>
         </section>
@@ -122,7 +122,7 @@ function EditsTab({ suggestions, bullets, keywords }) {
           <p className="section-lede">Add these only where they truthfully describe your experience.</p>
           <div className="chips">
             {keywords.map((k, i) => (
-              <span key={i} className="chip">{k}</span>
+              <span key={i} className="chip" dir="auto">{k}</span>
             ))}
           </div>
         </section>
@@ -143,7 +143,7 @@ function InterviewTab({ questions }) {
         {questions.map((q, i) => (
           <li key={i} className="question-card">
             <span className="question-number" aria-hidden="true">{i + 1}</span>
-            <p className="question-text">{q.question}</p>
+            <p className="question-text" dir="auto">{q.question}</p>
             {questionSourceLabel(q.source) && (
               <span className="question-source">{questionSourceLabel(q.source)}</span>
             )}

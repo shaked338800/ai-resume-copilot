@@ -22,7 +22,7 @@ DEFAULT_OUT_DIR = Path(__file__).resolve().parent / "results"
 
 
 def _load(path: str) -> dict:
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def cmd_list(args) -> int:
@@ -85,8 +85,8 @@ def cmd_run(args) -> int:
     commit = (run["meta"].get("git_commit") or "nogit")[:7]
     stem = f"{stamp}_{commit}" + (f"_{args.label}" if args.label else "")
     json_path, md_path = out_dir / f"{stem}.json", out_dir / f"{stem}.md"
-    json_path.write_text(json.dumps(run, indent=2))
-    md_path.write_text(render_summary(run))
+    json_path.write_text(json.dumps(run, indent=2), encoding="utf-8")
+    md_path.write_text(render_summary(run), encoding="utf-8")
     print(f"\nResults: {json_path}\nSummary: {md_path}")
     if aborted:
         print(f"Run aborted early: {aborted}", file=sys.stderr)
@@ -101,7 +101,7 @@ def cmd_report(args) -> int:
 def cmd_compare(args) -> int:
     markdown = compare_runs(_load(args.baseline), _load(args.candidate))
     if args.out:
-        Path(args.out).write_text(markdown)
+        Path(args.out).write_text(markdown, encoding="utf-8")
         print(f"Comparison written to {args.out}")
     else:
         print(markdown)
@@ -149,8 +149,8 @@ def cmd_retrieval(args) -> int:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    (out_dir / f"{stamp}_retrieval.json").write_text(json.dumps(result, indent=2))
-    (out_dir / f"{stamp}_retrieval.md").write_text("\n".join(lines) + "\n")
+    (out_dir / f"{stamp}_retrieval.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    (out_dir / f"{stamp}_retrieval.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     return 0
 
@@ -200,6 +200,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    # Reports contain non-ASCII text; a Windows console may default to a
+    # legacy code page (e.g. cp1255) that can't print it.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
     if getattr(args, "repetitions", 1) < 1:
         print("error: --repetitions must be at least 1", file=sys.stderr)

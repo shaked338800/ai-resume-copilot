@@ -4,6 +4,13 @@
 export const DISCLAIMER =
   "Scores reflect what your resume shows, not your real-world ability. Review every suggestion before using it.";
 
+// Removed text is excluded from scoring, so if it was legitimate the score
+// can be lower than it should be - the notice says so rather than claiming
+// the removal had no effect.
+export const INJECTION_NOTICE =
+  "Some text looked like instructions aimed at an AI reviewer, so it was left out of the analysis. " +
+  "If it was ordinary resume content, the score may not reflect it.";
+
 // Score bands are presentation only; the score itself comes from the API.
 const BANDS = [
   { max: 39, label: "Weak match", tone: "missing" },

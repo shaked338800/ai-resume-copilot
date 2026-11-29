@@ -52,7 +52,10 @@ SKILLS: dict[str, Skill] = {
     "django": _s(aliases=["django"], related=["flask", "fastapi"]),
     "fastapi": _s(aliases=["fastapi"], related=["flask", "django"]),
     "flask": _s(aliases=["flask"], related=["django", "fastapi"]),
-    "node.js": _s(aliases=["node.js", "nodejs"], case_sensitive=["Node"], related=["deno"]),
+    "node.js": _s(aliases=["node.js", "nodejs"], case_sensitive=["Node"], members=["express"], related=["deno"]),
+    # "express" is an ordinary English word, so the bare name only matches
+    # capitalized ("Express"); "express.js"/"expressjs" match in any case.
+    "express": _s(aliases=["express.js", "expressjs"], case_sensitive=["Express"], related=["fastapi", "flask"]),
     "deno": _s(aliases=["deno"]),
     "react": _s(aliases=["react", "react.js", "reactjs"], members=["next.js"], related=["vue", "angular", "svelte"]),
     "next.js": _s(aliases=["next.js", "nextjs"], related=["react"]),
@@ -61,6 +64,18 @@ SKILLS: dict[str, Skill] = {
     "svelte": _s(aliases=["svelte"], related=["react", "vue"]),
     "pandas": _s(aliases=["pandas"]),
     "numpy": _s(aliases=["numpy"]),
+    # A requirement for "automated testing" is satisfied by any test framework
+    # the resume demonstrates; it says nothing about CI/CD (a separate skill).
+    "automated testing": _s(
+        aliases=["automated testing", "automated tests", "test automation", "unit testing", "unit tests",
+                 "integration testing", "integration tests"],
+        members=["pytest", "unittest", "jest", "vitest", "mocha", "end-to-end testing"],
+    ),
+    # Unit-test frameworks don't show end-to-end (browser) testing.
+    "end-to-end testing": _s(
+        aliases=["end-to-end testing", "end-to-end tests", "e2e testing", "e2e tests"],
+        members=["cypress", "playwright", "selenium"],
+    ),
     "pytest": _s(aliases=["pytest"], related=["unittest"]),
     "unittest": _s(aliases=["unittest"], related=["pytest"]),
     "jest": _s(aliases=["jest"], related=["vitest", "mocha"]),
@@ -73,7 +88,10 @@ SKILLS: dict[str, Skill] = {
     "machine learning": _s(aliases=["machine learning"], case_sensitive=["ML"], members=["pytorch", "tensorflow", "scikit-learn"]),
     "grpc": _s(aliases=["grpc"], related=["rest api"]),
     "graphql": _s(aliases=["graphql"], related=["rest api"]),
-    "rest api": _s(aliases=["rest api", "rest apis", "restful"], related=["graphql"]),
+    # FastAPI and Express are HTTP API frameworks: demonstrated work with them
+    # is demonstrated API building. General web frameworks (Django, Flask) also
+    # render server-side pages, so they don't count on their own.
+    "rest api": _s(aliases=["rest api", "rest apis", "restful"], members=["fastapi", "express"], related=["graphql"]),
     # --- data stores
     "postgresql": _s(aliases=["postgresql", "postgres", "psql"], related=["mysql", "sqlite", "sql server", "mariadb"]),
     "mysql": _s(aliases=["mysql"], related=["postgresql", "mariadb", "sqlite"]),
@@ -197,7 +215,9 @@ def find_mentions(text: str) -> list[Mention]:
             found.append(Mention(canonical, match.start(), match.end(), raw))
     if pattern_s:
         for match in pattern_s.finditer(text):
-            raw = re.sub(r"(?:'s|es|s)$", "", match.group(0))
+            raw = match.group(0)
+            if raw not in sensitive:  # plural/possessive; an alias may itself end in "s" ("Express")
+                raw = re.sub(r"(?:'s|es|s)$", "", raw)
             if raw in sensitive:
                 found.append(Mention(sensitive[raw], match.start(), match.end(), match.group(0)))
     found.sort(key=lambda m: (m.start, -(m.end - m.start)))
@@ -228,6 +248,32 @@ def satisfying_skills(canonical_name: str) -> set[str]:
         result.add(member)
         result.update(SKILLS[member].members)
     return result
+
+
+# Domain-typical skills that show work in a domain even when the role never
+# names it (a "Software Engineer" role building FastAPI services on
+# PostgreSQL is backend work). A role qualifies with at least
+# DOMAIN_MIN_SKILLS distinct listed skills, at least one of them "core".
+# Skills alone don't make a domain: a data analyst using PostgreSQL and
+# MySQL has no core backend skill and doesn't qualify.
+DOMAIN_EVIDENCE = {
+    "backend": {
+        "core": {"rest api", "graphql", "grpc", "fastapi", "django", "flask", "express", "node.js"},
+        "support": {"postgresql", "mysql", "mariadb", "sqlite", "sql server", "mongodb", "dynamodb", "redis",
+                    "kafka", "rabbitmq", "message queue", "sqs", "celery"},
+    },
+}
+DOMAIN_MIN_SKILLS = 2
+
+
+def domain_evidenced(domain: str, found: set[str]) -> bool:
+    """True if the skills found in one role are enough evidence of work in
+    `domain` (see DOMAIN_EVIDENCE)."""
+    evidence = DOMAIN_EVIDENCE.get(domain)
+    if not evidence:
+        return False
+    core = found & evidence["core"]
+    return bool(core) and len(core | (found & evidence["support"])) >= DOMAIN_MIN_SKILLS
 
 
 def related_skills(canonical_name: str) -> set[str]:

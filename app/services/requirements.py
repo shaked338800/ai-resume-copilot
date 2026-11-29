@@ -90,16 +90,37 @@ def _components(text: str) -> list[list[str]]:
         mentions = skills.find_mentions(part)
         if not mentions:
             continue
+        part_components = []
         group = [mentions[0].canonical]
         for previous, current in zip(mentions, mentions[1:]):
             gap = part[previous.end:current.start]
             if _OR_GAP_RE.match(gap):
                 group.append(current.canonical)
             else:
-                components.append(group)
+                part_components.append(group)
                 group = [current.canonical]
-        components.append(group)
+        part_components.append(group)
+        components += _drop_implied_categories([list(dict.fromkeys(g)) for g in part_components])
     return [list(dict.fromkeys(g)) for g in components]
+
+
+def _drop_implied_categories(components: list[list[str]]) -> list[list[str]]:
+    """Within one phrase - "Automated testing with pytest", "Cypress
+    end-to-end testing" - a category next to one of its own members only
+    describes it; the specific tool is the requirement. Drop a single-skill
+    component when another component in the same phrase consists only of
+    skills that satisfy it (members), so it isn't scored as a separate,
+    easier-to-meet requirement. Separately listed skills ("Python and
+    Django") are different phrases and stay separate."""
+    kept = []
+    for component in components:
+        implied = len(component) == 1 and any(
+            other is not component and set(other) <= skills.satisfying_skills(component[0]) - {component[0]}
+            for other in components
+        )
+        if not implied:
+            kept.append(component)
+    return kept
 
 
 def _category(text: str, min_years: float | None) -> str:
