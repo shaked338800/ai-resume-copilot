@@ -21,7 +21,13 @@ _KNOWN_SECRETS = [
 
 _SECRET_PATTERNS = [
     re.compile(r"gsk_[A-Za-z0-9_-]{10,}"),
+    # Google/Gemini API keys come in two formats: the classic "AIza..." key
+    # and the newer "AQ." key issued by Google AI Studio.
     re.compile(r"AIza[A-Za-z0-9_-]{20,}"),
+    re.compile(r"\bAQ\.[A-Za-z0-9_-]{20,}"),
+    # Gemini's REST API takes the key as a "?key=..." query parameter, which
+    # can surface in error messages that echo the request URL.
+    re.compile(r"(?<=[?&]key=)[^&\s\"']+"),
     re.compile(r"Bearer\s+[A-Za-z0-9\-_.]{10,}", re.IGNORECASE),
     re.compile(r"(api[_-]?key|authorization)\s*[:=]\s*\S+", re.IGNORECASE),
 ]

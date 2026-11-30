@@ -1,0 +1,1464 @@
+{
+  "bank_size": 107,
+  "configured_threshold": 0.6,
+  "calibration": [
+    {
+      "threshold": 0.5,
+      "precision": 1.0,
+      "supported_cases_with_3plus": 7,
+      "supported_cases": 7,
+      "unsupported_cases_with_any": 0,
+      "cases": [
+        {
+          "id": "backend_python_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-containerize (0.7022)",
+            "do-aws-deploy (0.6734)",
+            "ai-model-serving (0.6712)",
+            "be-python-perf (0.6551)",
+            "be-fastapi-async (0.6521)"
+          ]
+        },
+        {
+          "id": "frontend_react_optional_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "fe-typescript-types (0.6936)",
+            "fe-component-library (0.6633)",
+            "fe-vue-vs-react (0.6577)",
+            "fe-unit-test-components (0.6446)",
+            "fe-react-state (0.6443)"
+          ]
+        },
+        {
+          "id": "senior_platform",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-k8s-scale (0.6738)",
+            "do-aws-deploy (0.6413)",
+            "gen-mentoring (0.6911)",
+            "do-k8s-deploy (0.6406)",
+            "do-k8s-debug (0.6323)"
+          ]
+        },
+        {
+          "id": "qa_automation",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "qa-pytest-fixtures (0.6771)",
+            "qa-flaky-tests (0.6647)",
+            "qa-automation-strategy (0.6859)",
+            "qa-test-plan (0.676)",
+            "qa-mocking (0.6167)"
+          ]
+        },
+        {
+          "id": "security_engineer",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "sec-threat-model (0.7004)",
+            "sec-owasp (0.6789)",
+            "sec-pentest (0.6755)",
+            "sec-secrets (0.6707)",
+            "sec-vuln-mgmt (0.6683)"
+          ]
+        },
+        {
+          "id": "ai_engineer_llm",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "ai-add-rag (0.7189)",
+            "ai-hallucination (0.713)",
+            "ai-structured-output (0.709)",
+            "ai-prompt-injection (0.6816)",
+            "ai-chunking (0.6679)"
+          ]
+        },
+        {
+          "id": "fullstack_web",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "be-transactions (0.6254)",
+            "fe-unit-test-components (0.6215)",
+            "fe-react-rerenders (0.6161)",
+            "fe-vue-vs-react (0.6158)",
+            "fs-api-contract (0.6148)"
+          ]
+        },
+        {
+          "id": "nurse_icu",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "data_analyst",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        }
+      ]
+    },
+    {
+      "threshold": 0.52,
+      "precision": 1.0,
+      "supported_cases_with_3plus": 7,
+      "supported_cases": 7,
+      "unsupported_cases_with_any": 0,
+      "cases": [
+        {
+          "id": "backend_python_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-containerize (0.7022)",
+            "do-aws-deploy (0.6734)",
+            "ai-model-serving (0.6712)",
+            "be-python-perf (0.6551)",
+            "be-fastapi-async (0.6521)"
+          ]
+        },
+        {
+          "id": "frontend_react_optional_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "fe-typescript-types (0.6936)",
+            "fe-component-library (0.6633)",
+            "fe-vue-vs-react (0.6577)",
+            "fe-unit-test-components (0.6446)",
+            "fe-react-state (0.6443)"
+          ]
+        },
+        {
+          "id": "senior_platform",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-k8s-scale (0.6738)",
+            "do-aws-deploy (0.6413)",
+            "gen-mentoring (0.6911)",
+            "do-k8s-deploy (0.6406)",
+            "do-k8s-debug (0.6323)"
+          ]
+        },
+        {
+          "id": "qa_automation",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "qa-pytest-fixtures (0.6771)",
+            "qa-flaky-tests (0.6647)",
+            "qa-automation-strategy (0.6859)",
+            "qa-test-plan (0.676)",
+            "qa-mocking (0.6167)"
+          ]
+        },
+        {
+          "id": "security_engineer",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "sec-threat-model (0.7004)",
+            "sec-owasp (0.6789)",
+            "sec-pentest (0.6755)",
+            "sec-secrets (0.6707)",
+            "sec-vuln-mgmt (0.6683)"
+          ]
+        },
+        {
+          "id": "ai_engineer_llm",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "ai-add-rag (0.7189)",
+            "ai-hallucination (0.713)",
+            "ai-structured-output (0.709)",
+            "ai-prompt-injection (0.6816)",
+            "ai-chunking (0.6679)"
+          ]
+        },
+        {
+          "id": "fullstack_web",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "be-transactions (0.6254)",
+            "fe-unit-test-components (0.6215)",
+            "fe-react-rerenders (0.6161)",
+            "fe-vue-vs-react (0.6158)",
+            "fs-api-contract (0.6148)"
+          ]
+        },
+        {
+          "id": "nurse_icu",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "data_analyst",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        }
+      ]
+    },
+    {
+      "threshold": 0.54,
+      "precision": 1.0,
+      "supported_cases_with_3plus": 7,
+      "supported_cases": 7,
+      "unsupported_cases_with_any": 0,
+      "cases": [
+        {
+          "id": "backend_python_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-containerize (0.7022)",
+            "do-aws-deploy (0.6734)",
+            "ai-model-serving (0.6712)",
+            "be-python-perf (0.6551)",
+            "be-fastapi-async (0.6521)"
+          ]
+        },
+        {
+          "id": "frontend_react_optional_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "fe-typescript-types (0.6936)",
+            "fe-component-library (0.6633)",
+            "fe-vue-vs-react (0.6577)",
+            "fe-unit-test-components (0.6446)",
+            "fe-react-state (0.6443)"
+          ]
+        },
+        {
+          "id": "senior_platform",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-k8s-scale (0.6738)",
+            "do-aws-deploy (0.6413)",
+            "gen-mentoring (0.6911)",
+            "do-k8s-deploy (0.6406)",
+            "do-k8s-debug (0.6323)"
+          ]
+        },
+        {
+          "id": "qa_automation",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "qa-pytest-fixtures (0.6771)",
+            "qa-flaky-tests (0.6647)",
+            "qa-automation-strategy (0.6859)",
+            "qa-test-plan (0.676)",
+            "qa-mocking (0.6167)"
+          ]
+        },
+        {
+          "id": "security_engineer",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "sec-threat-model (0.7004)",
+            "sec-owasp (0.6789)",
+            "sec-pentest (0.6755)",
+            "sec-secrets (0.6707)",
+            "sec-vuln-mgmt (0.6683)"
+          ]
+        },
+        {
+          "id": "ai_engineer_llm",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "ai-add-rag (0.7189)",
+            "ai-hallucination (0.713)",
+            "ai-structured-output (0.709)",
+            "ai-prompt-injection (0.6816)",
+            "ai-chunking (0.6679)"
+          ]
+        },
+        {
+          "id": "fullstack_web",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "be-transactions (0.6254)",
+            "fe-unit-test-components (0.6215)",
+            "fe-react-rerenders (0.6161)",
+            "fe-vue-vs-react (0.6158)",
+            "fs-api-contract (0.6148)"
+          ]
+        },
+        {
+          "id": "nurse_icu",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "data_analyst",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        }
+      ]
+    },
+    {
+      "threshold": 0.56,
+      "precision": 1.0,
+      "supported_cases_with_3plus": 7,
+      "supported_cases": 7,
+      "unsupported_cases_with_any": 0,
+      "cases": [
+        {
+          "id": "backend_python_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-containerize (0.7022)",
+            "do-aws-deploy (0.6734)",
+            "ai-model-serving (0.6712)",
+            "be-python-perf (0.6551)",
+            "be-fastapi-async (0.6521)"
+          ]
+        },
+        {
+          "id": "frontend_react_optional_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "fe-typescript-types (0.6936)",
+            "fe-component-library (0.6633)",
+            "fe-vue-vs-react (0.6577)",
+            "fe-unit-test-components (0.6446)",
+            "fe-react-state (0.6443)"
+          ]
+        },
+        {
+          "id": "senior_platform",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-k8s-scale (0.6738)",
+            "do-aws-deploy (0.6413)",
+            "gen-mentoring (0.6911)",
+            "do-k8s-deploy (0.6406)",
+            "do-k8s-debug (0.6323)"
+          ]
+        },
+        {
+          "id": "qa_automation",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "qa-pytest-fixtures (0.6771)",
+            "qa-flaky-tests (0.6647)",
+            "qa-automation-strategy (0.6859)",
+            "qa-test-plan (0.676)",
+            "qa-mocking (0.6167)"
+          ]
+        },
+        {
+          "id": "security_engineer",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "sec-threat-model (0.7004)",
+            "sec-owasp (0.6789)",
+            "sec-pentest (0.6755)",
+            "sec-secrets (0.6707)",
+            "sec-vuln-mgmt (0.6683)"
+          ]
+        },
+        {
+          "id": "ai_engineer_llm",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "ai-add-rag (0.7189)",
+            "ai-hallucination (0.713)",
+            "ai-structured-output (0.709)",
+            "ai-prompt-injection (0.6816)",
+            "ai-chunking (0.6679)"
+          ]
+        },
+        {
+          "id": "fullstack_web",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "be-transactions (0.6254)",
+            "fe-unit-test-components (0.6215)",
+            "fe-react-rerenders (0.6161)",
+            "fe-vue-vs-react (0.6158)",
+            "fs-api-contract (0.6148)"
+          ]
+        },
+        {
+          "id": "nurse_icu",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "data_analyst",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        }
+      ]
+    },
+    {
+      "threshold": 0.58,
+      "precision": 1.0,
+      "supported_cases_with_3plus": 7,
+      "supported_cases": 7,
+      "unsupported_cases_with_any": 0,
+      "cases": [
+        {
+          "id": "backend_python_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-containerize (0.7022)",
+            "do-aws-deploy (0.6734)",
+            "ai-model-serving (0.6712)",
+            "be-python-perf (0.6551)",
+            "be-fastapi-async (0.6521)"
+          ]
+        },
+        {
+          "id": "frontend_react_optional_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "fe-typescript-types (0.6936)",
+            "fe-component-library (0.6633)",
+            "fe-vue-vs-react (0.6577)",
+            "fe-unit-test-components (0.6446)",
+            "fe-react-state (0.6443)"
+          ]
+        },
+        {
+          "id": "senior_platform",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-k8s-scale (0.6738)",
+            "do-aws-deploy (0.6413)",
+            "gen-mentoring (0.6911)",
+            "do-k8s-deploy (0.6406)",
+            "do-k8s-debug (0.6323)"
+          ]
+        },
+        {
+          "id": "qa_automation",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "qa-pytest-fixtures (0.6771)",
+            "qa-flaky-tests (0.6647)",
+            "qa-automation-strategy (0.6859)",
+            "qa-test-plan (0.676)",
+            "qa-mocking (0.6167)"
+          ]
+        },
+        {
+          "id": "security_engineer",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "sec-threat-model (0.7004)",
+            "sec-owasp (0.6789)",
+            "sec-pentest (0.6755)",
+            "sec-secrets (0.6707)",
+            "sec-vuln-mgmt (0.6683)"
+          ]
+        },
+        {
+          "id": "ai_engineer_llm",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "ai-add-rag (0.7189)",
+            "ai-hallucination (0.713)",
+            "ai-structured-output (0.709)",
+            "ai-prompt-injection (0.6816)",
+            "ai-chunking (0.6679)"
+          ]
+        },
+        {
+          "id": "fullstack_web",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "be-transactions (0.6254)",
+            "fe-unit-test-components (0.6215)",
+            "fe-react-rerenders (0.6161)",
+            "fe-vue-vs-react (0.6158)",
+            "fs-api-contract (0.6148)"
+          ]
+        },
+        {
+          "id": "nurse_icu",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "data_analyst",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        }
+      ]
+    },
+    {
+      "threshold": 0.6,
+      "precision": 1.0,
+      "supported_cases_with_3plus": 7,
+      "supported_cases": 7,
+      "unsupported_cases_with_any": 0,
+      "cases": [
+        {
+          "id": "backend_python_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-containerize (0.7022)",
+            "do-aws-deploy (0.6734)",
+            "ai-model-serving (0.6712)",
+            "be-python-perf (0.6551)",
+            "be-fastapi-async (0.6521)"
+          ]
+        },
+        {
+          "id": "frontend_react_optional_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "fe-typescript-types (0.6936)",
+            "fe-component-library (0.6633)",
+            "fe-vue-vs-react (0.6577)",
+            "fe-unit-test-components (0.6446)",
+            "fe-react-state (0.6443)"
+          ]
+        },
+        {
+          "id": "senior_platform",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-k8s-scale (0.6738)",
+            "do-aws-deploy (0.6413)",
+            "gen-mentoring (0.6911)",
+            "do-k8s-deploy (0.6406)",
+            "do-k8s-debug (0.6323)"
+          ]
+        },
+        {
+          "id": "qa_automation",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "qa-pytest-fixtures (0.6771)",
+            "qa-flaky-tests (0.6647)",
+            "qa-automation-strategy (0.6859)",
+            "qa-test-plan (0.676)",
+            "qa-mocking (0.6167)"
+          ]
+        },
+        {
+          "id": "security_engineer",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "sec-threat-model (0.7004)",
+            "sec-owasp (0.6789)",
+            "sec-pentest (0.6755)",
+            "sec-secrets (0.6707)",
+            "sec-vuln-mgmt (0.6683)"
+          ]
+        },
+        {
+          "id": "ai_engineer_llm",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "ai-add-rag (0.7189)",
+            "ai-hallucination (0.713)",
+            "ai-structured-output (0.709)",
+            "ai-prompt-injection (0.6816)",
+            "ai-chunking (0.6679)"
+          ]
+        },
+        {
+          "id": "fullstack_web",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "be-transactions (0.6254)",
+            "fe-unit-test-components (0.6215)",
+            "fe-react-rerenders (0.6161)",
+            "fe-vue-vs-react (0.6158)",
+            "fs-api-contract (0.6148)"
+          ]
+        },
+        {
+          "id": "nurse_icu",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "data_analyst",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        }
+      ]
+    },
+    {
+      "threshold": 0.62,
+      "precision": 0.971,
+      "supported_cases_with_3plus": 7,
+      "supported_cases": 7,
+      "unsupported_cases_with_any": 0,
+      "cases": [
+        {
+          "id": "backend_python_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-containerize (0.7022)",
+            "do-aws-deploy (0.6734)",
+            "ai-model-serving (0.6712)",
+            "be-python-perf (0.6551)",
+            "be-fastapi-async (0.6521)"
+          ]
+        },
+        {
+          "id": "frontend_react_optional_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "fe-typescript-types (0.6936)",
+            "fe-component-library (0.6633)",
+            "fe-vue-vs-react (0.6577)",
+            "fe-unit-test-components (0.6446)",
+            "fe-react-state (0.6443)"
+          ]
+        },
+        {
+          "id": "senior_platform",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-k8s-scale (0.6738)",
+            "do-aws-deploy (0.6413)",
+            "gen-mentoring (0.6911)",
+            "do-k8s-deploy (0.6406)",
+            "do-k8s-debug (0.6323)"
+          ]
+        },
+        {
+          "id": "qa_automation",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "qa-pytest-fixtures (0.6771)",
+            "qa-flaky-tests (0.6647)",
+            "qa-automation-strategy (0.6859)",
+            "qa-test-plan (0.676)",
+            "do-cicd-pipeline (0.6605)"
+          ]
+        },
+        {
+          "id": "security_engineer",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "sec-threat-model (0.7004)",
+            "sec-owasp (0.6789)",
+            "sec-pentest (0.6755)",
+            "sec-secrets (0.6707)",
+            "sec-vuln-mgmt (0.6683)"
+          ]
+        },
+        {
+          "id": "ai_engineer_llm",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "ai-add-rag (0.7189)",
+            "ai-hallucination (0.713)",
+            "ai-structured-output (0.709)",
+            "ai-prompt-injection (0.6816)",
+            "ai-chunking (0.6679)"
+          ]
+        },
+        {
+          "id": "fullstack_web",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 4,
+          "precision": 0.8,
+          "questions": [
+            "be-transactions (0.6254)",
+            "fe-unit-test-components (0.6215)",
+            "gen-learn-new (0.6585)",
+            "fs-feature-end-to-end (0.6573)",
+            "fs-auth-flow (0.6442)"
+          ]
+        },
+        {
+          "id": "nurse_icu",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "data_analyst",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        }
+      ]
+    },
+    {
+      "threshold": 0.64,
+      "precision": 0.97,
+      "supported_cases_with_3plus": 7,
+      "supported_cases": 7,
+      "unsupported_cases_with_any": 0,
+      "cases": [
+        {
+          "id": "backend_python_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-containerize (0.7022)",
+            "do-aws-deploy (0.6734)",
+            "ai-model-serving (0.6712)",
+            "be-python-perf (0.6551)",
+            "be-fastapi-async (0.6521)"
+          ]
+        },
+        {
+          "id": "frontend_react_optional_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "fe-typescript-types (0.6936)",
+            "fe-component-library (0.6633)",
+            "fe-vue-vs-react (0.6577)",
+            "fe-unit-test-components (0.6446)",
+            "fe-react-state (0.6443)"
+          ]
+        },
+        {
+          "id": "senior_platform",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "do-k8s-scale (0.6738)",
+            "do-aws-deploy (0.6413)",
+            "gen-mentoring (0.6911)",
+            "do-k8s-deploy (0.6406)",
+            "do-cicd-pipeline (0.6592)"
+          ]
+        },
+        {
+          "id": "qa_automation",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "qa-pytest-fixtures (0.6771)",
+            "qa-flaky-tests (0.6647)",
+            "qa-automation-strategy (0.6859)",
+            "qa-test-plan (0.676)",
+            "do-cicd-pipeline (0.6605)"
+          ]
+        },
+        {
+          "id": "security_engineer",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "sec-threat-model (0.7004)",
+            "sec-owasp (0.6789)",
+            "sec-pentest (0.6755)",
+            "sec-secrets (0.6707)",
+            "sec-vuln-mgmt (0.6683)"
+          ]
+        },
+        {
+          "id": "ai_engineer_llm",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "ai-add-rag (0.7189)",
+            "ai-hallucination (0.713)",
+            "ai-structured-output (0.709)",
+            "ai-prompt-injection (0.6816)",
+            "ai-chunking (0.6679)"
+          ]
+        },
+        {
+          "id": "fullstack_web",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 3,
+          "relevant": 2,
+          "precision": 0.667,
+          "questions": [
+            "gen-learn-new (0.6585)",
+            "fs-feature-end-to-end (0.6573)",
+            "fs-auth-flow (0.6442)"
+          ]
+        },
+        {
+          "id": "nurse_icu",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "data_analyst",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        }
+      ]
+    },
+    {
+      "threshold": 0.66,
+      "precision": 0.88,
+      "supported_cases_with_3plus": 5,
+      "supported_cases": 7,
+      "unsupported_cases_with_any": 0,
+      "cases": [
+        {
+          "id": "backend_python_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 3,
+          "precision": 0.6,
+          "questions": [
+            "do-containerize (0.7022)",
+            "do-aws-deploy (0.6734)",
+            "ai-model-serving (0.6712)",
+            "gen-learn-new (0.6794)",
+            "fs-auth-flow (0.6641)"
+          ]
+        },
+        {
+          "id": "frontend_react_optional_gaps",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 3,
+          "relevant": 2,
+          "precision": 0.667,
+          "questions": [
+            "fe-typescript-types (0.6936)",
+            "fe-component-library (0.6633)",
+            "gen-learn-new (0.6757)"
+          ]
+        },
+        {
+          "id": "senior_platform",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 2,
+          "relevant": 2,
+          "precision": 1.0,
+          "questions": [
+            "do-k8s-scale (0.6738)",
+            "gen-mentoring (0.6911)"
+          ]
+        },
+        {
+          "id": "qa_automation",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "qa-pytest-fixtures (0.6771)",
+            "qa-flaky-tests (0.6647)",
+            "qa-automation-strategy (0.6859)",
+            "qa-test-plan (0.676)",
+            "do-cicd-pipeline (0.6605)"
+          ]
+        },
+        {
+          "id": "security_engineer",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "sec-threat-model (0.7004)",
+            "sec-owasp (0.6789)",
+            "sec-pentest (0.6755)",
+            "sec-secrets (0.6707)",
+            "sec-vuln-mgmt (0.6683)"
+          ]
+        },
+        {
+          "id": "ai_engineer_llm",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 5,
+          "relevant": 5,
+          "precision": 1.0,
+          "questions": [
+            "ai-add-rag (0.7189)",
+            "ai-hallucination (0.713)",
+            "ai-structured-output (0.709)",
+            "ai-prompt-injection (0.6816)",
+            "ai-chunking (0.6679)"
+          ]
+        },
+        {
+          "id": "fullstack_web",
+          "held_out": false,
+          "supported_expected": true,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "nurse_icu",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        },
+        {
+          "id": "data_analyst",
+          "held_out": false,
+          "supported_expected": false,
+          "retrieved": 0,
+          "relevant": 0,
+          "precision": null,
+          "questions": []
+        }
+      ]
+    }
+  ],
+  "held_out": {
+    "threshold": 0.6,
+    "precision": 0.8,
+    "supported_cases_with_3plus": 4,
+    "supported_cases": 4,
+    "unsupported_cases_with_any": 0,
+    "cases": [
+      {
+        "id": "challenge_react_negation",
+        "held_out": true,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 5,
+        "precision": 1.0,
+        "questions": [
+          "fe-typescript-types (0.7004)",
+          "fe-unit-test-components (0.6812)",
+          "fe-vue-vs-react (0.6694)",
+          "fe-react-rerenders (0.6597)",
+          "fe-react-state (0.6531)"
+        ]
+      },
+      {
+        "id": "challenge_node_mongo",
+        "held_out": true,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 3,
+        "precision": 0.6,
+        "questions": [
+          "be-nosql-choice (0.6478)",
+          "be-node-event-loop (0.6289)",
+          "fs-auth-flow (0.672)",
+          "gen-learn-new (0.6679)",
+          "be-transactions (0.6139)"
+        ]
+      },
+      {
+        "id": "challenge_go_grpc",
+        "held_out": true,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 4,
+        "precision": 0.8,
+        "questions": [
+          "be-grpc-vs-rest (0.6793)",
+          "be-go-concurrency (0.6579)",
+          "be-transactions (0.6273)",
+          "be-schema-migration (0.618)",
+          "gen-db-or-stateless (0.6658)"
+        ]
+      },
+      {
+        "id": "challenge_junior_ml",
+        "held_out": true,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 4,
+        "precision": 0.8,
+        "questions": [
+          "ai-train-pipeline (0.6892)",
+          "ai-model-serving (0.6672)",
+          "ai-overfitting (0.6585)",
+          "ai-model-eval-metrics (0.6362)",
+          "gen-learn-new (0.6528)"
+        ]
+      },
+      {
+        "id": "challenge_data_engineer",
+        "held_out": true,
+        "supported_expected": false,
+        "retrieved": 0,
+        "relevant": 0,
+        "precision": null,
+        "questions": []
+      }
+    ]
+  },
+  "all_at_configured": {
+    "threshold": 0.6,
+    "precision": 0.927,
+    "supported_cases_with_3plus": 11,
+    "supported_cases": 11,
+    "unsupported_cases_with_any": 0,
+    "cases": [
+      {
+        "id": "backend_python_gaps",
+        "held_out": false,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 5,
+        "precision": 1.0,
+        "questions": [
+          "do-containerize (0.7022)",
+          "do-aws-deploy (0.6734)",
+          "ai-model-serving (0.6712)",
+          "be-python-perf (0.6551)",
+          "be-fastapi-async (0.6521)"
+        ]
+      },
+      {
+        "id": "frontend_react_optional_gaps",
+        "held_out": false,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 5,
+        "precision": 1.0,
+        "questions": [
+          "fe-typescript-types (0.6936)",
+          "fe-component-library (0.6633)",
+          "fe-vue-vs-react (0.6577)",
+          "fe-unit-test-components (0.6446)",
+          "fe-react-state (0.6443)"
+        ]
+      },
+      {
+        "id": "senior_platform",
+        "held_out": false,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 5,
+        "precision": 1.0,
+        "questions": [
+          "do-k8s-scale (0.6738)",
+          "do-aws-deploy (0.6413)",
+          "gen-mentoring (0.6911)",
+          "do-k8s-deploy (0.6406)",
+          "do-k8s-debug (0.6323)"
+        ]
+      },
+      {
+        "id": "qa_automation",
+        "held_out": false,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 5,
+        "precision": 1.0,
+        "questions": [
+          "qa-pytest-fixtures (0.6771)",
+          "qa-flaky-tests (0.6647)",
+          "qa-automation-strategy (0.6859)",
+          "qa-test-plan (0.676)",
+          "qa-mocking (0.6167)"
+        ]
+      },
+      {
+        "id": "security_engineer",
+        "held_out": false,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 5,
+        "precision": 1.0,
+        "questions": [
+          "sec-threat-model (0.7004)",
+          "sec-owasp (0.6789)",
+          "sec-pentest (0.6755)",
+          "sec-secrets (0.6707)",
+          "sec-vuln-mgmt (0.6683)"
+        ]
+      },
+      {
+        "id": "ai_engineer_llm",
+        "held_out": false,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 5,
+        "precision": 1.0,
+        "questions": [
+          "ai-add-rag (0.7189)",
+          "ai-hallucination (0.713)",
+          "ai-structured-output (0.709)",
+          "ai-prompt-injection (0.6816)",
+          "ai-chunking (0.6679)"
+        ]
+      },
+      {
+        "id": "fullstack_web",
+        "held_out": false,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 5,
+        "precision": 1.0,
+        "questions": [
+          "be-transactions (0.6254)",
+          "fe-unit-test-components (0.6215)",
+          "fe-react-rerenders (0.6161)",
+          "fe-vue-vs-react (0.6158)",
+          "fs-api-contract (0.6148)"
+        ]
+      },
+      {
+        "id": "nurse_icu",
+        "held_out": false,
+        "supported_expected": false,
+        "retrieved": 0,
+        "relevant": 0,
+        "precision": null,
+        "questions": []
+      },
+      {
+        "id": "data_analyst",
+        "held_out": false,
+        "supported_expected": false,
+        "retrieved": 0,
+        "relevant": 0,
+        "precision": null,
+        "questions": []
+      },
+      {
+        "id": "challenge_react_negation",
+        "held_out": true,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 5,
+        "precision": 1.0,
+        "questions": [
+          "fe-typescript-types (0.7004)",
+          "fe-unit-test-components (0.6812)",
+          "fe-vue-vs-react (0.6694)",
+          "fe-react-rerenders (0.6597)",
+          "fe-react-state (0.6531)"
+        ]
+      },
+      {
+        "id": "challenge_node_mongo",
+        "held_out": true,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 3,
+        "precision": 0.6,
+        "questions": [
+          "be-nosql-choice (0.6478)",
+          "be-node-event-loop (0.6289)",
+          "fs-auth-flow (0.672)",
+          "gen-learn-new (0.6679)",
+          "be-transactions (0.6139)"
+        ]
+      },
+      {
+        "id": "challenge_go_grpc",
+        "held_out": true,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 4,
+        "precision": 0.8,
+        "questions": [
+          "be-grpc-vs-rest (0.6793)",
+          "be-go-concurrency (0.6579)",
+          "be-transactions (0.6273)",
+          "be-schema-migration (0.618)",
+          "gen-db-or-stateless (0.6658)"
+        ]
+      },
+      {
+        "id": "challenge_junior_ml",
+        "held_out": true,
+        "supported_expected": true,
+        "retrieved": 5,
+        "relevant": 4,
+        "precision": 0.8,
+        "questions": [
+          "ai-train-pipeline (0.6892)",
+          "ai-model-serving (0.6672)",
+          "ai-overfitting (0.6585)",
+          "ai-model-eval-metrics (0.6362)",
+          "gen-learn-new (0.6528)"
+        ]
+      },
+      {
+        "id": "challenge_data_engineer",
+        "held_out": true,
+        "supported_expected": false,
+        "retrieved": 0,
+        "relevant": 0,
+        "precision": null,
+        "questions": []
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-11-26T16:58:34+00:00",
+    "app_code_sha256": "8a0970eaa30d9444573e37f585f09b7dc46b3b6ebe23a06c17e132ec8a5d1e33"
+  }
+}

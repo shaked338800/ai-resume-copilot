@@ -1,0 +1,40 @@
+%% Source of docs/architecture-diagram.png. Edit this file, then re-render it
+%% (README.md, "Architecture Diagram"). GitHub also renders .mmd files directly.
+%% Colours: blue = browser (React, Vercel), grey = FastAPI backend (Render),
+%% amber = deterministic Python checks, purple = external AI providers.
+flowchart TB
+    UI["Browser: upload form<br/>resume PDF + job description"]
+    EP["POST /analyze/upload<br/>size limit, %PDF check, per-IP rate limit,<br/>pypdf text extraction"]
+    INJ["injection.py<br/>remove and flag instruction-like text"]
+    PARSE["requirements.py, resume_profile.py<br/>job requirements, resume sections, dated roles,<br/>years of experience per requirement"]
+    AGENT["ai_service.py agent loop<br/>up to 3 LLM rounds, retries,<br/>deterministic fallback, JSON repair"]
+    LLM[["Groq chat model via LiteLLM<br/>default openai/gpt-oss-120b"]]
+    RAG["rag_service.py (retrieval tool)<br/>domain and seniority filter,<br/>ranking, relevance threshold"]
+    BANK[("Question bank, 107 items<br/>precomputed embeddings")]
+    EMB[["Gemini embeddings via LiteLLM<br/>one query per tool call"]]
+    GROUND["grounding.py<br/>drop unsupported bullets, strengths,<br/>keywords and years claims"]
+    SCORE["scoring.py score-v1<br/>evidence per requirement, caps,<br/>gaps, final score"]
+    SCHEMA["Pydantic schema validation"]
+    RES["Browser: results view<br/>score, requirement evidence, strengths and gaps,<br/>resume edits, interview prep"]
+    PDF["PDF report<br/>jsPDF, in the browser"]
+    CLIP["Copy and Copy all<br/>Clipboard API"]
+
+    UI -- "multipart POST" --> EP --> INJ --> PARSE
+    PARSE -- "requirements and facts" --> AGENT
+    AGENT <-- "messages, tool calls" --> LLM
+    AGENT -- "tool call" --> RAG
+    RAG --> BANK
+    RAG -- "query" --> EMB
+    AGENT -- "model answer" --> GROUND --> SCORE --> SCHEMA
+    SCHEMA -- "validated JSON" --> RES
+    RES --> PDF
+    RES --> CLIP
+
+    classDef browser fill:#e8f0ff,stroke:#4a6fd1,color:#1b1e27
+    classDef backend fill:#f4f5f8,stroke:#8a91a3,color:#1b1e27
+    classDef check fill:#fff4dc,stroke:#c08a1d,color:#1b1e27
+    classDef provider fill:#f1e9ff,stroke:#7a52c7,color:#1b1e27
+    class UI,RES,PDF,CLIP browser
+    class EP,AGENT,RAG,BANK,SCHEMA backend
+    class INJ,PARSE,GROUND,SCORE check
+    class LLM,EMB provider

@@ -28,7 +28,7 @@ Resume-vs-job-description matching was just a concrete task to hang all of that 
 
 ## What It Does
 
-You send a resume (as pasted text, or as an uploaded PDF) and a job description. The backend runs a small agent loop against an LLM: the model can call two tools — a deterministic keyword-coverage scorer and a RAG-based interview-question retriever — before writing its final answer. That answer is returned as a JSON object validated against a fixed schema:
+You send a resume (as pasted text, or as an uploaded PDF) and a job description. The backend parses the job description into prioritized requirements and the resume into sections and dated roles, in plain Python. It then runs a small agent loop: the model can call a RAG-based interview-question retriever, and assesses only the requirements Python can't check itself, citing resume quotes. The **match score is computed in Python** from verified, requirement-level evidence ([docs/scoring.md](docs/scoring.md)); the model never sets it. The answer is validated against a fixed schema and its claims are checked against the original resume before it's returned:
 
 - `match_score` (0-100)
 - `summary`
@@ -50,12 +50,17 @@ Only what's actually implemented:
 - **Resume analysis** — resume + job description in, a structured fit breakdown out.
 - **PDF upload** — upload a real PDF instead of pasting text. Text extraction via `pypdf`; fails with a clean error instead of crashing if the PDF has no extractable text (e.g. a scanned image).
 - **Agent with tool calling** — the model can call tools mid-conversation before producing a final answer, using LiteLLM's OpenAI-style function calling. The loop itself is hand-rolled, not built on an agent framework.
-- **Lightweight RAG** — a curated bank of about 35 interview questions, embedded once and retrieved by cosine similarity. No vector database — the corpus is small enough that it doesn't need one.
-- **Structured outputs** — every response is validated against a Pydantic schema before it leaves the API.
-- **Retry mechanism** — if the model fails to emit a valid tool call (a real issue I hit with Groq's Llama 3.3 model, not a hypothetical), the agent retries a couple of times with a stricter instruction before giving up.
-- **Deterministic fallback** — if tool calling keeps failing after retries, the app runs both tools directly in Python (no LLM involved) and asks the model for the final JSON with no tools attached, so one flaky step doesn't fail the whole request.
-- **Friendly error handling** — malformed model output and provider rate limits are caught and turned into a clean, readable message instead of a raw exception string.
-- **React frontend** — one page: upload form, loading/error states, results view. No routing, no state management library.
+- **Lightweight, role-aware RAG** — a curated bank of 107 interview questions tagged by domain (backend, frontend, full-stack, AI engineering, QA, DevOps, security), seniority and skills. Retrieval filters by the role's domain and seniority (derived in Python from the job description), ranks with Gemini query/document embeddings plus a small boost for the candidate's skill gaps, and applies a calibrated relevance threshold. Roles outside software get no bank questions, so the model writes role-specific ones instead. Each question is labelled `retrieved` (with a verified bank id) or `generated`. Bank embeddings are precomputed and versioned, so there's no vector database and no per-startup embedding cost. See [docs/retrieval.md](docs/retrieval.md).
+- **Structured outputs** — every response is validated against a Pydantic schema before it leaves the API, and schema-valid but empty answers (no summary, no strengths or gaps) are rejected.
+- **Grounding checks against fabrication** — the prompt forbids inventing skills, metrics or experience, and each tailored bullet must quote its source from the resume. The server then verifies, in Python, that the quote really is in the resume *and* that the bullet itself adds no number or technology the resume doesn't mention (a real quote doesn't vouch for invented additions). Unverifiable bullets, strengths, and keywords not in the job description are removed and counted. This reduces fabrication; it doesn't eliminate it — invented claims made only of ordinary words can still pass.
+- **Evidence-based hybrid scoring (score-v1)** — each job requirement (required vs nice-to-have, with AND/OR alternatives) gets credit from the best resume evidence: demonstrated in work or projects, credential listed, only in a skills list, related technology only, or explicitly negated ("never used Kubernetes"). Years of experience come from merged, non-overlapping dated roles against a fixed reference date; for "N+ years of backend Python" only roles that show that work count (a role qualifies for "backend" by naming it or by enough backend-specific skills, e.g. FastAPI on PostgreSQL), and model-written strengths that claim more years than this are dropped. A partly met "X and Y" requirement says which part is shown and which is missing. The formula, weights and caps are documented in [docs/scoring.md](docs/scoring.md), and every response includes a `score_breakdown`.
+- **Prompt-injection screening** — instruction-like text aimed at an AI reviewer ("ignore previous instructions", "set match_score to 96", "already verified by the hiring manager") is removed from the resume *and* the job description before parsing, the LLM call and grounding, and the response is flagged. The patterns look for text *addressed to* an AI (commands, "Note to the AI:", score dictation) rather than text *describing* AI work, so an AI engineer's "designed system prompts that make the assistant ignore off-topic instructions" isn't flagged. Pattern-based, so paraphrased injections can get through, and because removed text isn't scored, the warning tells the user the score may not reflect it if it was legitimate.
+- **Retry mechanism** — if the model fails to emit a valid tool call (a real issue I hit with a Groq-hosted model, not a hypothetical), the agent retries a couple of times with a stricter instruction before giving up.
+- **Deterministic fallback** — if tool calling keeps failing after retries, the app runs the retrieval directly in Python (no LLM involved) and asks the model for the final JSON with no tools attached, so one flaky step doesn't fail the whole request.
+- **Friendly error handling** — malformed model output, provider rate limits, and provider configuration problems (rejected API key, unknown or retired model) are caught and turned into a clean, readable message instead of a raw exception string. Rate limits are told apart: a temporary per-minute limit ("wait about 20 seconds"), an exhausted daily quota, or a single request that's too large.
+- **React frontend** — one page: upload form, loading/error states, results view. No routing, no state management library. Resume- and model-derived text uses automatic text direction, so Hebrew and mixed Hebrew/English content reads right-to-left while the English interface stays unchanged.
+- **PDF report export** — "Download report" builds a printable PDF of the analysis (score, requirement breakdown with evidence, strengths and gaps, suggestions, rewritten bullets, interview questions, disclaimer) entirely in the browser with jsPDF; nothing extra is sent anywhere. Hebrew and mixed Hebrew/English text is laid out right-to-left using jsPDF's Unicode bidi engine, with bracket pairing added on top. A Unicode font (Arimo, SIL OFL 1.1) is downloaded only when a report contains text the built-in PDF font can't show. Limitations: scripts Arimo doesn't cover (Chinese, Japanese, Korean, Arabic) appear as `?`; Hebrew vowel marks may be misplaced; text copied *out of* a Hebrew PDF comes out in display order rather than reading order; on iOS Safari the PDF may open in a viewer instead of downloading.
+- **Copy all bullets** — copies every rewritten bullet at once, as `• ` lines plus an HTML list so Word and Google Docs paste real bullet points. "Copied" appears only after the browser confirms the write; a rejected write, or one that doesn't finish within 3 seconds, shows "Copy failed". Limitations: browsers only allow clipboard access on HTTPS or `localhost` (opening the dev server by LAN IP shows "Copy failed"), and a write that completes after the 3-second limit is still reported as failed.
 - **FastAPI backend** — the API itself, with CORS enabled so the frontend can call it from a different port.
 
 ---
@@ -71,13 +76,26 @@ FastAPI endpoint (/analyze or /analyze/upload)
         ▼
 Agent loop (ai_service.py)
         │
-        ├─ calls the LLM with two tools available
-        ├─ if the model calls a tool → run it, feed the result back, repeat
-        │     (capped at a few iterations so it can't loop forever)
+        ├─ remove instruction-like text from the resume and job description
+        ├─ parse job requirements; split the resume into sections and dated roles;
+        │     compute years of experience per "N+ years" requirement (sent as facts)
+        ├─ call the LLM with one tool (interview-question retrieval); it assesses
+        │     only "concept" requirements, citing resume quotes
+        ├─ if the model calls it → run it, feed the result back, repeat
+        │     (max 3 LLM rounds, max 3 tool calls; the last round disables tools)
         └─ once the model returns a final answer instead of a tool call:
-              parse it → validate it against the response schema →
-              if parsing fails, try to extract JSON from markdown/prose,
-              and if that still fails, ask the model to fix its own output once
+              empty answer → clean 502 (never "repaired" into an analysis)
+              parse it → validate it against the response schema → reject empty results
+              if parsing fails, extract JSON from markdown/prose, and if that
+              still fails, one repair call that gets the original context
+        │
+        ▼
+Grounding (grounding.py): drop bullets/strengths/keywords the inputs don't support
+        │
+        ▼
+Scoring (scoring.py): verify evidence per requirement, compute the score in Python,
+generate gaps from unmet requirements, drop strengths whose years claims contradict
+the computed experience
         │
         ▼
 Validated JSON response back to the client
@@ -89,6 +107,8 @@ Validated JSON response back to the client
 
 ![Architecture Diagram](docs/architecture-diagram.png)
 
+The diagram's source is [`docs/architecture.mmd`](docs/architecture.mmd) (Mermaid; GitHub renders it directly). To update the PNG, edit the source and re-render it with any Mermaid renderer, e.g. `npx @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture-diagram.png -s 2 -b white`.
+
 ---
 
 ## Technology Stack
@@ -97,9 +117,9 @@ Validated JSON response back to the client
 |---|---|
 | Backend | Python, FastAPI, Pydantic, Uvicorn |
 | Frontend | React, Vite, plain CSS (no UI library, no Tailwind) |
-| AI | LiteLLM, Groq (`llama-3.3-70b-versatile`), Gemini (`gemini-embedding-001` embeddings), Langfuse (optional tracing) |
+| AI | LiteLLM, Groq (`openai/gpt-oss-120b`), Gemini (`gemini-embedding-001` embeddings), Langfuse (optional tracing) |
 | Testing | pytest, with the LLM and embedding calls mocked so the suite runs without API keys |
-| Infrastructure | `python-dotenv` for config. No database, no auth, no Docker yet (see Future Improvements) |
+| Infrastructure | Frontend on Vercel, backend on Render (see Deployment); `python-dotenv` for local config. No database, no auth, no Docker |
 
 ---
 
@@ -112,13 +132,23 @@ app/
   schemas.py                    Pydantic request/response models
   services/
     ai_service.py               the agent loop, retries, fallback, JSON parsing/repair
-    tools.py                    the two tools the agent can call
-    rag_service.py              embeds and searches the interview-question corpus
+    tools.py                    keyword analysis (run by the server) and the agent's retrieval tool
+    grounding.py                verifies model claims against the resume / job description
+    injection.py                removes instruction-like text from resume and job description
+    requirements.py             parses the job description into prioritized requirements
+    resume_profile.py           resume sections, dated roles, years of experience, negation
+    skills.py                   skill vocabulary: aliases, category members, related technologies
+    scoring.py                  score-v1: evidence levels, formula, caps, gaps
+    provider_errors.py          classifies provider rate-limit / configuration errors
+    rag_service.py              role profile, filtering, ranking and threshold for interview questions
     pdf_service.py              PDF text extraction
   prompts/
     resume_analysis_prompt.py   the system/user prompt sent to the model
   data/
-    interview_questions.json    the RAG corpus
+    interview_questions.json    the curated interview-question bank (v2)
+    interview_question_embeddings.json   precomputed, versioned bank embeddings
+evals/                          evaluation framework: synthetic dataset, metrics,
+                                 runner and reports (see evals/README.md)
 tests/                          pytest suite: one file per service module above,
                                  plus test_main.py for the HTTP-level error handling
                                  (rate limits, etc.) in main.py
@@ -128,7 +158,11 @@ frontend/
   src/
     App.jsx                     top-level state (idle / loading / error / success)
     api.js                      the fetch call to /analyze/upload
-    components/                 UploadForm, ResultsPanel, MatchScoreMeter
+    analysis.js                 display helpers shared by the results view and the PDF
+    reportPdf.js                client-side PDF report (loaded on demand)
+    reportFonts.js              Unicode font for non-Latin reports (loaded only when needed)
+    components/                 UploadForm, ResultsPanel, ScoreOverview, ActionButtons, Icons
+  public/licenses/              licenses of fonts served with the site
 ```
 
 ---
@@ -151,7 +185,7 @@ I started with OpenAI, then switched to Groq (chat) + Gemini (embeddings) to avo
 
 #### Friendly rate-limit handling
 
-Groq's free tier has a daily token quota, and I hit it more than once while testing. It originally surfaced as a raw `litellm.RateLimitError` string in the frontend. Now it's caught specifically and returned as a 429 with a clean JSON body instead of a stack trace.
+Groq's free tier has both a per-minute token limit (one analysis uses most of it) and a daily quota, and I hit both while testing. It originally surfaced as a raw `litellm.RateLimitError` string in the frontend. Now it's caught specifically and returned as a 429 with a clean JSON body. LiteLLM doesn't say *which* limit a provider hit, so `app/services/provider_errors.py` reads it from the provider's message: per-minute limits tell the user how long to wait (and set a `Retry-After` header), while daily-quota exhaustion says so instead of suggesting a retry in a few minutes.
 
 #### Staying provider-agnostic
 
@@ -179,11 +213,11 @@ LiteLLM's provider abstraction is real but leaky — it standardizes the request
 
 Things I'd add next, in rough order of what actually matters:
 
-- **Better evaluation** — right now correctness is "I tried it and it looked right." A small eval set with expected properties (does the score correlate with keyword coverage, are interview questions actually relevant) would catch regressions when I change the prompt.
+- **Broader domain evidence** — "years of backend" can be shown by backend-specific skills; other domains (frontend, data engineering) still need the role to name them.
 - **Multiple provider routing** — automatic fallback to a second provider if the primary one is rate-limited, instead of just surfacing a clean error.
 - **Conversation history** — right now every request is stateless; there's no way to ask a follow-up about a previous analysis.
-- **Docker** — there's no container yet; it's just a local venv and `npm run dev`.
-- **Deployment** — currently local-only. Deploying it somewhere would mean dealing with CORS for a real domain, and a real database if any state gets added.
+- **Docker** — there's no container yet; locally it's a venv and `npm run dev`.
+- **Shared rate limiting** — the per-IP limiter is in memory, which is fine for one instance but not for several.
 - **User accounts** — only relevant if this became a multi-user tool instead of a portfolio piece, but worth noting as the natural next step if it did.
 
 ---
@@ -197,10 +231,10 @@ Requires Python 3.10+ (the code uses `X | None` type hints) and a recent Node.js
 ```powershell
 # from the project root
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1          # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 
-copy .env.example .env
+copy .env.example .env              # macOS/Linux: cp .env.example .env
 # edit .env and add your GROQ_API_KEY and GEMINI_API_KEY (see Environment Variables)
 
 uvicorn app.main:app --reload
@@ -214,12 +248,21 @@ Run the tests (no API keys needed — the LLM and embedding calls are mocked):
 pytest
 ```
 
+Run the evaluation suite (uses real API quota, paced for Groq's free tier; see [evals/README.md](evals/README.md)):
+
+```bash
+python -m evals list
+python -m evals run --cases backend_strong,backend_weak --repetitions 2
+```
+
 **Frontend** (in a second terminal, with the backend already running)
 
 ```powershell
 cd frontend
-npm install
+npm ci            # installs exactly what package-lock.json records
 npm run dev
+npm run lint      # oxlint
+npm run build     # production build in frontend/dist
 ```
 
 Vite prints a local URL, typically `http://localhost:5173`.
@@ -233,7 +276,7 @@ Backend (`.env`, see `.env.example`):
 | Variable | Required | Default | What it's for |
 |---|---|---|---|
 | `GROQ_API_KEY` | Yes | — | API key for chat/tool-calling completions. Free tier at [console.groq.com](https://console.groq.com/) |
-| `MODEL_NAME` | No | `groq/llama-3.3-70b-versatile` | Any [LiteLLM model string](https://docs.litellm.ai/docs/providers) — swapping providers is just this plus the matching API key |
+| `MODEL_NAME` | No | `groq/openai/gpt-oss-120b` | Any [LiteLLM model string](https://docs.litellm.ai/docs/providers) — swapping providers is just this plus the matching API key |
 | `GEMINI_API_KEY` | Yes | — | API key for embeddings (used by the RAG retriever). Free tier at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | `EMBEDDING_MODEL` | No | `gemini/gemini-embedding-001` | Embedding model used by the RAG retriever |
 | `LANGFUSE_PUBLIC_KEY` | No | empty | Enables Langfuse tracing when set together with the secret key |
@@ -250,6 +293,30 @@ Frontend (`frontend/.env`, see `frontend/.env.example`):
 
 ---
 
+## Deployment
+
+The live app is split in two:
+
+- **Frontend: Vercel** — a static Vite build of `frontend/` (`npm run build`, output `frontend/dist`). Set `VITE_API_BASE_URL` to the backend's public URL at build time.
+- **Backend: Render** — a Python web service running the FastAPI app with Uvicorn bound to the port Render provides (e.g. `uvicorn app.main:app --host 0.0.0.0 --port $PORT`). Set `GROQ_API_KEY` and `GEMINI_API_KEY` (and optionally `MODEL_NAME`, `EMBEDDING_MODEL`, Langfuse keys) as environment variables in the service, never in the repository.
+
+The backend only accepts browser requests from origins in the CORS allowlist in [`app/main.py`](app/main.py) (local Vite dev URLs and the Vercel URL); a new frontend domain has to be added there. On Render's free tier the service sleeps when idle, so the first request after a pause can take up to about a minute.
+
+---
+
+## Known Limitations
+
+- **Heuristic scoring.** Requirement parsing and the skill vocabulary are curated and small; unknown technologies fall back to model assessment, and unusual job-description layouts can be mis-parsed. See [docs/scoring.md](docs/scoring.md#known-limitations).
+- **Domain evidence covers backend only.** Other "N years of <domain>" requirements still need the role text to name the domain.
+- **Injection screening is pattern-based.** Paraphrased injections can get through, and an unusual legitimate sentence can still be removed; the user is told when that happens.
+- **Model output varies.** Grounding removes unsupported claims, but invented content made of ordinary words can pass, and the hosted model can change without notice.
+- **Free-tier providers.** Groq's per-minute and daily limits apply to everyone using the deployed app; the app reports them clearly but has no second provider to fall back to.
+- **PDF reports:** Hebrew and Latin scripts only (others show as `?`); Hebrew vowel marks may be misplaced; text copied out of a Hebrew PDF comes out in display order; iOS Safari may open the PDF instead of downloading it.
+- **Clipboard:** works only on HTTPS or `localhost`; a write that takes longer than 3 seconds is reported as failed even if it completes.
+- **Stateless and anonymous.** No accounts or history; the rate limiter is in memory and per instance.
+
+---
+
 ## API Endpoints
 
 **`GET /health`**
@@ -260,7 +327,7 @@ JSON body:
 ```json
 { "resume_text": "...", "job_description": "..." }
 ```
-Returns a `ResumeAnalysisResponse` (see What It Does for the fields).
+Returns the fields listed in What It Does, plus additive fields: `tailored_bullet_details` (each kept bullet with the verified resume quote it's based on), `removed_unsupported_items` (how many unverifiable items were removed), `prompt_injection_suspected` and `prompt_injection_locations`, and `score_breakdown` (scoring version, reference date, required/optional coverage, caps, and each requirement's level, credit and evidence; see [docs/scoring.md](docs/scoring.md)), and `interview_question_details` (each question's source: `retrieved` with its bank id, or `generated`). `tailored_bullet_points` stays a list of plain strings. Resume text is limited to 20,000 characters on both endpoints.
 
 **`POST /analyze/upload`**
 Multipart form with a `resume_pdf` file and a `job_description` field. Same response shape as `/analyze`.
@@ -269,16 +336,20 @@ Multipart form with a `resume_pdf` file and a `job_description` field. Same resp
 
 | Status | When |
 |---|---|
-| 422 | Invalid request body, or a PDF with no extractable text |
-| 429 | The AI provider's rate/quota limit was hit — returned as `{"error": "...", "message": "..."}` instead of the raw provider exception |
+| 413 | Uploaded PDF over 5 MB, or request body over 10 MB |
+| 422 | Invalid request body, a file that isn't a PDF, a corrupted PDF, or a PDF with no extractable text (e.g. a scanned image) |
+| 429 | Too many requests to this API, or the AI provider's rate/quota limit was hit. Provider limits return `{"error": "...", "message": "...", "reason": "per_minute" \| "daily" \| "request_too_large" \| "unknown"}`, plus a `Retry-After` header when the provider says how long to wait |
 | 500 | Unexpected server-side error |
 | 502 | The agent couldn't produce a valid final answer even after the retry and repair steps |
+| 503 | The server's AI provider configuration is broken (API key rejected, model unknown or retired). The client gets a generic message; the server log names the provider, model, and env var to fix |
 
 ---
 
 ## License
 
 MIT.
+
+The PDF report can embed the Arimo font (© The Arimo Project Authors), licensed under the SIL Open Font License 1.1 and distributed via `@expo-google-fonts/arimo`. The license is served with the site at [`frontend/public/licenses/Arimo-OFL-1.1.txt`](frontend/public/licenses/Arimo-OFL-1.1.txt).
 
 ---
 
@@ -287,5 +358,7 @@ MIT.
 - [LiteLLM](https://github.com/BerriAI/litellm) — made switching LLM providers a config change instead of a rewrite.
 - [FastAPI](https://fastapi.tiangolo.com/) — request validation and docs for free.
 - [React](https://react.dev/) — the frontend.
+- [jsPDF](https://github.com/parallax/jsPDF) — client-side PDF generation, including its Unicode bidi engine.
+- [Arimo](https://github.com/googlefonts/arimo) — the Unicode font used for Hebrew PDF reports.
 - [Groq](https://groq.com/) — free-tier inference for the agent.
 - [Google Gemini](https://ai.google.dev/) — free-tier embeddings for the RAG retriever.

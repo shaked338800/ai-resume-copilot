@@ -1,41 +1,44 @@
 :root {
-  --page-plane: #f9f9f7;
-  --surface-1: #fcfcfb;
-  --text-primary: #0b0b0b;
-  --text-secondary: #52514e;
-  --text-muted: #898781;
-  --gridline: #e1e0d9;
-  --border: rgba(11, 11, 11, 0.1);
-  --series-1: #2a78d6;
+  /* Premium dark: graphite-navy planes, one interactive accent, and status
+     colors reserved for data (met / partly met / missing). */
+  --plane: #12141b;
+  --surface: #191c25;
+  --surface-raised: #1f2330;
+  --inset: #0f1117;
+  --line: #2a2f3b;
+  --line-strong: #3a4050;
 
-  --status-good: #0ca30c;
-  --status-warning: #fab219;
-  --status-serious: #ec835a;
-  --status-critical: #d03b3b;
+  --text: #eceef3;
+  --text-secondary: #c3c8d5;
+  --text-muted: #9ba2b4;
 
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --accent: #a5b4ff;
+  --accent-strong: #c3ccff;
+  --accent-ink: #12141b;
 
-  color-scheme: light dark;
+  --met: #5bd4a3;
+  --partial: #e8b04b;
+  --missing: #f2766b;
+  --met-soft: rgba(91, 212, 163, 0.12);
+  --partial-soft: rgba(232, 176, 75, 0.12);
+  --missing-soft: rgba(242, 118, 107, 0.12);
+
+  --radius-lg: 20px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+
+  --sans: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  color-scheme: dark;
   font-family: var(--sans);
-  color: var(--text-primary);
-  background: var(--page-plane);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--plane);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page-plane: #0d0d0d;
-    --surface-1: #1a1a19;
-    --text-primary: #ffffff;
-    --text-secondary: #c3c2b7;
-    --text-muted: #898781;
-    --gridline: #2c2c2a;
-    --border: rgba(255, 255, 255, 0.1);
-    --series-1: #3987e5;
-  }
 }
 
 * {
@@ -44,16 +47,45 @@
 
 body {
   margin: 0;
+  min-height: 100vh;
 }
 
 h1,
 h2,
 h3 {
+  margin: 0;
   font-family: var(--sans);
-  font-weight: 600;
-  color: var(--text-primary);
+  color: var(--text);
+  letter-spacing: -0.01em;
 }
 
 p {
+  margin: 0;
   color: var(--text-secondary);
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: rgba(165, 180, 255, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

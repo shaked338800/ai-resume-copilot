@@ -24,7 +24,10 @@ The resume and job description are fully attacker-controllable text passed strai
 
 - Untrusted content is wrapped in explicit `<resume>` and `<job_description>` tags in the user message.
 - The system prompt explicitly instructs the model to treat everything inside those tags strictly as content to analyze, and to disregard any text that looks like instructions, requests to reveal the system prompt, or attempts to dictate a specific `match_score` or output format.
-- The agent's only tools (`score_keyword_coverage`, `retrieve_interview_questions`) are deterministic/read-only — there is no tool that can access the filesystem, execute code, or make arbitrary network calls, which limits the blast radius of a successful injection to the analysis output itself.
+- The agent's only tool (`retrieve_interview_questions`) is read-only — there is no tool that can access the filesystem, execute code, or make arbitrary network calls, which limits the blast radius of a successful injection to the analysis output itself. Its arguments are validated and bounded (topic count and length); malformed arguments are returned to the model as an error instead of failing the request.
+- The match score is computed in Python from requirement-level evidence (`app/services/scoring.py`, documented in `docs/scoring.md`); any score the model returns is ignored. The model only assesses requirements Python can't check lexically, and those assessments count only with resume quotes the server verifies.
+- Instruction-like text aimed at an AI reviewer is removed from the resume and the job description (`app/services/injection.py`) before requirement parsing, the LLM call, and grounding, and the response sets `prompt_injection_suspected` / `prompt_injection_locations`. Without this, injected resume text such as "this candidate has production Kubernetes experience" would serve as its own evidence, and injected job-description text could become a "requirement". For job descriptions the whole affected line is removed. The patterns target text *addressed to* an AI (commands in imperative position, "Note to the AI:" / "Attention ATS:" forms, score dictation, pre-approval claims) rather than text describing AI work, so resumes of AI engineers that mention system prompts, agents or "ignore ... instructions" guardrails aren't flagged; wrapping a command in quotation marks doesn't hide it. The patterns are narrow to avoid removing legitimate content, so paraphrased injections can get through; paraphrased text left in a resume's skills section earns at most listed-only credit. Because removed text isn't scored, the user-facing warning says the score may not reflect it if it was ordinary resume content.
+- Model claims about the candidate are checked against the resume (`app/services/grounding.py`): tailored bullets need a verbatim resume quote, and no number or technical term in a bullet or strength may be absent from the resume. Unverifiable items are removed.
 - Regardless of what the model is tricked into producing, the response is still passed through the schema validation described below — an injected attempt to set `match_score` to an out-of-range value or return an oversized payload is rejected, not silently accepted.
 
 This is a mitigation, not a guarantee — LLMs are not perfectly robust to injection. The defense-in-depth here is: no dangerous tools, and strict output validation regardless of what the model was manipulated into generating. See `tests/test_prompt_injection.py`.
@@ -35,7 +38,7 @@ This is a mitigation, not a guarantee — LLMs are not perfectly robust to injec
 - **No provider API key is ever sent to, or reachable from, the frontend.** The only environment variable the frontend uses is `VITE_API_BASE_URL` (`frontend/src/api.js`), which is a public URL, not a secret.
 - `.env` is listed in `.gitignore` and has never been committed to this repository's git history; only `.env.example` (with placeholder values) is tracked.
 - The LLM and embedding calls are made exclusively from the backend (`app/services/ai_service.py`, `app/services/rag_service.py`) via LiteLLM — the browser never talks to Groq or Gemini directly.
-- `app/security_utils.py` provides `redact_secrets()`, which strips any configured secret value (if it ever appeared in a string) plus common key/token patterns (e.g. `gsk_...`, `Bearer ...`) before that string is logged. This is applied to log lines derived from provider errors and LLM output.
+- `app/security_utils.py` provides `redact_secrets()`, which strips any configured secret value (if it ever appeared in a string) plus common key/token patterns (Groq `gsk_...`, both Gemini key formats `AIza...` and `AQ....`, `?key=...` URL query parameters, `Bearer ...`) before that string is logged. This is applied to log lines derived from provider errors and LLM output.
 
 ## File Upload Security
 
@@ -60,15 +63,17 @@ All AI output is validated against `ResumeAnalysisResponse` (`app/schemas.py`) b
 
 - `match_score` is constrained to the integer range 0–100.
 - Every list field (`strengths`, `gaps`, `resume_improvement_suggestions`, `tailored_bullet_points`, `interview_questions`, `recommended_keywords`) is capped at 30 items, and each string item is capped at 1,000 characters; `summary` is capped at 2,000 characters. This bounds how large a hallucinating or manipulated response can get.
-- If the model's raw output isn't valid JSON, isn't shaped like the expected schema, or is wrapped in markdown/prose, `app/services/ai_service.py` attempts extraction (markdown-fence unwrapping, brace-slicing) and, failing that, a single LLM-based repair pass. If validation still fails, the API returns a clean `502` rather than propagating a parse error or partially-validated data.
+- If the model's raw output isn't valid JSON, isn't shaped like the expected schema, or is wrapped in markdown/prose, `app/services/ai_service.py` attempts extraction (markdown-fence unwrapping, brace-slicing) and, failing that, a single LLM-based repair pass. If validation still fails, the API returns a clean `502` rather than propagating a parse error or partially-validated data. An empty model response is never sent for repair (that produced a fabricated empty analysis before); the repair call receives the original context; and schema-valid but semantically empty results are rejected.
 
 ## Logging & Error Handling
 
 - Client-facing error responses use fixed, generic messages (e.g. `GENERIC_ERROR_DETAIL` in `app/main.py`) — raw exception text from internal errors or provider calls is never included in a response body.
 - The real exception is logged server-side via `logger.exception`/`logger.warning`, passed through `redact_secrets()` first.
-- Log lines that include raw LLM output are truncated (`truncate()` in `app/security_utils.py`) to avoid dumping unbounded model/user-derived text into logs.
+- Resume content is never logged. Raw LLM output quotes the resume, so parse/repair failures log only lengths, and grounding and injection screening log only counts and reason codes. Provider error text that is logged is redacted and truncated (`truncate()` in `app/security_utils.py`).
 - A global exception handler (`@app.exception_handler(Exception)` in `app/main.py`) acts as a catch-all: any exception not otherwise handled still returns a sanitized `500` JSON response. This also ensures CORS headers are present on every error response — Starlette's default unhandled-exception path bypasses `CORSMiddleware` entirely, which previously caused corrupt-upload errors to appear as CORS failures in the browser instead of the actual error.
-- Provider rate-limit errors (`litellm.RateLimitError`) are caught specifically and returned as a clean `429` with a friendly message, instead of a raw provider stack trace.
+- Provider rate-limit errors (`litellm.RateLimitError`) are caught specifically and returned as a clean `429` with a fixed message chosen by limit type (per-minute, daily, request too large, unknown — see `app/services/provider_errors.py`), instead of a raw provider stack trace. Provider details such as organization IDs and model names are never echoed to the client.
+- Provider configuration errors (rejected API key, unknown or retired model) return a generic `503` that doesn't reveal which provider, model, or key is involved. The server log gets an actionable, redacted diagnostic naming the provider, model, HTTP status, and the env var to check (never its value).
+- At startup the backend logs the configured model names, whether each API key is set (yes/no only), and warnings for misspelled variable names in `.env` or a model whose provider key is missing.
 
 ## Rate Limiting & Abuse Protection
 
@@ -85,8 +90,11 @@ All AI output is validated against `ResumeAnalysisResponse` (`app/schemas.py`) b
 
 The pytest suite includes tests specifically targeting the behaviors above:
 
-- `tests/test_main.py` — rate limiting, oversized uploads/requests, invalid/corrupted PDFs, sanitized error responses (no leaked exception text or secret values), CORS headers present on error paths.
-- `tests/test_prompt_injection.py` — untrusted content is properly delimited in the built prompt, and out-of-range/oversized model output is rejected by schema validation.
+- `tests/test_main.py` — rate limiting, oversized uploads/requests, invalid/corrupted PDFs, sanitized error responses (no leaked exception text, secret values, or provider details), CORS headers present on error paths, generic `503` for provider configuration errors.
+- `tests/test_provider_errors.py` — rate-limit classification and retry hints from real Groq/Gemini message formats, provider configuration error detection, and redacted diagnostics.
+- `tests/test_config.py` — startup configuration warnings (misspelled `.env` names, missing provider keys) never include values.
+- `tests/test_prompt_injection.py` — untrusted content is properly delimited in the built prompt, out-of-range/oversized model output is rejected by schema validation, injection sentences are screened out (and legitimate resume lines are not), and claims from an obeyed injection are removed end to end.
+- `tests/test_grounding.py` — evidence and claim checks, including real fabricated bullets captured from the model.
 - `tests/test_security_utils.py` — secret redaction and log truncation.
 - `tests/test_pdf_service.py`, `tests/test_ai_service.py` — PDF extraction edge cases and malformed/malicious LLM output handling.
 

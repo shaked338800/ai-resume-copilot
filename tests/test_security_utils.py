@@ -47,3 +47,41 @@ def test_truncate_caps_long_text():
 
 def test_truncate_leaves_short_text_unchanged():
     assert truncate("short text", limit=500) == "short text"
+
+
+def test_redact_secrets_removes_classic_gemini_key():
+    text = "embedding failed for key AIzaSyA1b2C3d4E5f6G7h8I9j0KlMnOpQrStUv"
+
+    redacted = redact_secrets(text)
+
+    assert "AIza" not in redacted
+    assert "[REDACTED]" in redacted
+
+
+def test_redact_secrets_removes_new_ai_studio_gemini_key():
+    key = "AQ.Ab8RN6IexampleOnlyNotARealKey0123456789abcdefABCDEF"
+    text = f"GeminiException - API key not valid: {key}"
+
+    redacted = redact_secrets(text)
+
+    assert key not in redacted
+    assert "AQ." not in redacted
+    assert "[REDACTED]" in redacted
+
+
+def test_redact_secrets_removes_key_query_parameter():
+    text = (
+        "POST https://generativelanguage.googleapis.com/v1beta/models/"
+        "gemini-embedding-001:embedContent?key=some-unrecognized-key-value&alt=json failed"
+    )
+
+    redacted = redact_secrets(text)
+
+    assert "some-unrecognized-key-value" not in redacted
+    assert "?key=[REDACTED]&alt=json" in redacted
+
+
+def test_redact_secrets_leaves_ordinary_text_alone():
+    text = "Q&A about AQ.s and the monkey=business, requested 3580 tokens"
+
+    assert redact_secrets(text) == text

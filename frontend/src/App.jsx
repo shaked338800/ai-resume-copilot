@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./App.css";
 import UploadForm from "./components/UploadForm";
 import ResultsPanel from "./components/ResultsPanel";
+import { LogoMark, AlertIcon } from "./components/Icons";
 import { analyzeResumeUpload } from "./api";
+import { DISCLAIMER } from "./analysis";
 
 export default function App() {
   const [status, setStatus] = useState("idle"); // idle | loading | error | success
   const [result, setResult] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const outputRef = useRef(null);
 
   async function handleSubmit(file, jobDescription) {
     setStatus("loading");
@@ -23,43 +26,64 @@ export default function App() {
     }
   }
 
+  // Bring the outcome (results or error) into view once it arrives.
+  useEffect(() => {
+    if (status === "success" || status === "error" || status === "loading") {
+      outputRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [status]);
+
   return (
     <div className="page">
-      <header className="page-header">
-        <h1>🤖 AI Resume Copilot</h1>
-        <p>Analyze your resume against any job description using AI.</p>
+      <header className="topbar">
+        <div className="brand">
+          <LogoMark />
+          <span className="brand-name">AI Resume Copilot</span>
+        </div>
       </header>
 
-      <main className="page-main">
+      <main>
+        <section className="hero" aria-labelledby="hero-title">
+          <h1 id="hero-title">See how your resume measures up to the job.</h1>
+          <p className="hero-lede">
+            Upload your resume and paste a job description. You get a match score built from evidence in
+            your resume, the gaps to close, and the questions to prepare for.
+          </p>
+        </section>
+
         <UploadForm onSubmit={handleSubmit} loading={status === "loading"} />
 
-        {status === "idle" && (
-          <div className="empty-state">
-            <span className="empty-state-icon" aria-hidden="true">
-              📄
-            </span>
-            <p>Upload a resume and paste a job description above to see your fit analysis here.</p>
-          </div>
-        )}
-
-        {status === "loading" && (
-          <div className="status-banner loading" role="status">
-            <span className="spinner" aria-hidden="true" />
-            <div className="loading-text">
-              <span className="loading-title">Analyzing your resume...</span>
-              <span className="loading-subtitle">This usually takes 3–5 seconds.</span>
+        <div ref={outputRef} className="output" aria-live="polite">
+          {status === "loading" && (
+            <div className="loading-card" role="status">
+              <span className="spinner" aria-hidden="true" />
+              <div>
+                <p className="loading-title">Analyzing your resume</p>
+                <p className="loading-subtitle">
+                  Checking each job requirement against your resume. This can take a little while, so keep
+                  this page open.
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {status === "error" && (
-          <div className="status-banner error" role="alert">
-            {errorMessage}
-          </div>
-        )}
+          {status === "error" && (
+            <div className="error-card" role="alert">
+              <AlertIcon size={20} />
+              <div>
+                <p className="error-title">The analysis didn't finish</p>
+                <p className="error-message">{errorMessage}</p>
+              </div>
+            </div>
+          )}
 
-        {status === "success" && result && <ResultsPanel result={result} />}
+          {status === "success" && result && <ResultsPanel result={result} />}
+        </div>
       </main>
+
+      <footer className="footer">
+        <p>{DISCLAIMER}</p>
+      </footer>
     </div>
   );
 }

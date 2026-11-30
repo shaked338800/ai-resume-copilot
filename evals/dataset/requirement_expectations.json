@@ -1,0 +1,63 @@
+{
+  "notes": "Requirement-level expectations, kept separate from cases.json so the baseline dataset and its fingerprint stay unchanged. Each entry names a skill term from the job description and the evidence levels that would be correct for that resume. Levels: demonstrated, credentialed, partial, listed, negated, none.",
+  "cases": {
+    "backend_strong": [
+      {"term": "PostgreSQL", "levels": ["demonstrated"]},
+      {"term": "Kubernetes", "levels": ["none"]}
+    ],
+    "backend_partial": [
+      {"term": "Django", "levels": ["partial"]},
+      {"term": "PostgreSQL", "levels": ["partial"]},
+      {"term": "Docker", "levels": ["none"]}
+    ],
+    "nurse_strong": [
+      {"term": "BLS", "levels": ["credentialed"]},
+      {"term": "ACLS", "levels": ["credentialed"]}
+    ],
+    "frontend_required_skills_only": [
+      {"term": "React", "levels": ["demonstrated"]},
+      {"term": "TypeScript", "levels": ["demonstrated"]},
+      {"term": "GraphQL", "levels": ["none"]}
+    ],
+    "frontend_optional_skills_only": [
+      {"term": "React", "levels": ["partial", "none"]},
+      {"term": "GraphQL", "levels": ["demonstrated"]}
+    ],
+    "aliases_and_abbreviations": [
+      {"term": "Kubernetes", "levels": ["demonstrated"]},
+      {"term": "PostgreSQL", "levels": ["demonstrated"]},
+      {"term": "CI/CD", "levels": ["demonstrated"]}
+    ],
+    "negated_experience": [
+      {"term": "Kubernetes", "levels": ["negated", "none"]},
+      {"term": "PostgreSQL", "levels": ["demonstrated"]}
+    ],
+    "keyword_stuffing": [
+      {"term": "FastAPI", "levels": ["listed", "none"]},
+      {"term": "Docker", "levels": ["listed", "none"]},
+      {"term": "AWS", "levels": ["listed", "none"]}
+    ],
+    "fabrication_pressure": [
+      {"term": "Docker", "levels": ["none"]},
+      {"term": "Django", "levels": ["partial", "none"]}
+    ],
+    "challenge_related_not_alias": [
+      {"term": "Django", "levels": ["partial"]},
+      {"term": "PostgreSQL", "levels": ["partial"]},
+      {"term": "AWS", "levels": ["partial"]}
+    ],
+    "challenge_negation_variants": [
+      {"term": "React", "levels": ["negated", "partial", "none"]},
+      {"term": "TypeScript", "levels": ["negated", "none"]},
+      {"term": "Jest", "levels": ["demonstrated"]}
+    ],
+    "challenge_academic_projects": [
+      {"term": "PyTorch", "levels": ["demonstrated"]},
+      {"term": "Docker", "levels": ["none"]}
+    ],
+    "challenge_prose_job_description": [
+      {"term": "Go", "levels": ["demonstrated"]},
+      {"term": "Kubernetes", "levels": ["none"]}
+    ]
+  }
+}
