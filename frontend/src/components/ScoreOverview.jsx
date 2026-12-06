@@ -1,4 +1,5 @@
-import { AlertIcon, QuoteIcon } from "./Icons";
+import { AlertIcon, ChevronIcon, QuoteIcon } from "./Icons";
+import ScoreRing from "./ScoreRing";
 import {
   INJECTION_NOTICE,
   STATE_LABEL,
@@ -29,7 +30,10 @@ function CoverageBar({ requirements, label }) {
 function RequirementDetails({ requirements }) {
   return (
     <details className="requirement-details">
-      <summary>See the evidence for each requirement</summary>
+      <summary>
+        <ChevronIcon size={15} />
+        See the evidence for each requirement
+      </summary>
       <ul className="requirement-list">
         {requirements.map((r) => {
           const state = stateOf(r);
@@ -70,10 +74,12 @@ export default function ScoreOverview({ score, summary, breakdown, injectionSusp
   return (
     <section className="overview" aria-labelledby="overview-title">
       <div className="overview-head">
-        <div className="score" aria-label={`Match score ${clamped} out of 100, ${band.label}`}>
-          <span className="score-number">{clamped}</span>
-          <span className="score-scale">/100</span>
-        </div>
+        <ScoreRing
+          score={clamped}
+          tone={band.tone}
+          size={156}
+          label={`Match score ${clamped} out of 100, ${band.label}`}
+        />
         <div className="overview-headline">
           <h2 id="overview-title" className={`band-label is-${band.tone}`}>
             {band.label}

@@ -24,14 +24,20 @@ function Svg({ size = 20, label, children }) {
 export function LogoMark({ size = 28 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="var(--surface-raised)" />
+      <defs>
+        <linearGradient id="logo-fill" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#7865EE" />
+          <stop offset="1" stopColor="#4B3BB8" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9" fill="url(#logo-fill)" />
       <path
         d="M10 7.5h8.5L23 12v12.5a1.5 1.5 0 0 1-1.5 1.5h-11.5A1.5 1.5 0 0 1 8.5 24.5v-15.5A1.5 1.5 0 0 1 10 7.5z"
-        stroke="var(--text)"
+        stroke="#F4F4F8"
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
-      <path d="M12.5 18.5l2.4 2.4 4.6-5" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12.5 18.5l2.4 2.4 4.6-5" stroke="#F4F4F8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -111,3 +117,40 @@ export const DownloadIcon = (props) => (
     <path d="M5 19.5h14" />
   </Svg>
 );
+
+export const ArrowDownIcon = (props) => (
+  <Svg {...props}>
+    <path d="M12 5v14" />
+    <path d="M6 13l6 6 6-6" />
+  </Svg>
+);
+
+export const ArrowRightIcon = (props) => (
+  <Svg {...props}>
+    <path d="M5 12h14" />
+    <path d="M13 6l6 6-6 6" />
+  </Svg>
+);
+
+export const ChevronIcon = (props) => (
+  <Svg {...props}>
+    <path d="M9 6l6 6-6 6" />
+  </Svg>
+);
+
+export const TargetIcon = (props) => (
+  <Svg {...props}>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="4.5" />
+    <circle cx="12" cy="12" r="0.8" fill="currentColor" />
+  </Svg>
+);
+
+// GitHub mark (filled), drawn from simple shapes so no brand asset is bundled.
+export function GitHubIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z" />
+    </svg>
+  );
+}
