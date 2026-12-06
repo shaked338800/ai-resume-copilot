@@ -18,6 +18,7 @@ copied here.
 | `phase2d-pre-adjustment_targeted_2026-11-26.*` | Phase 2D, before the final prompt adjustment, targeted main cases | 5 × 1 | 2026-11-26 16:49 | `ff7c461da913` |
 | `smoke_2026-11-25_695f23a.json` / `.md` | **Smoke**, not a complete baseline | 5 × 2 = 10 analyses | 2026-11-25 09:59 | `695f23a` |
 
+| `phase2b-multilingual_2026-12-06.md` | Multilingual output (Phase 2B): Hebrew and Spanish output vs same-day English runs; summary only, with sample-size and measurement limitations | 15 cases: 16 he + 20 es + 15 en | 2026-12-06 | `982c97e` + uncommitted Phase 2B; prompt stages documented in the file, final = `95c3785` |
 | `phase4-targeted_2026-11-29.*` | Phase 4 release candidate, cases whose AI-facing behaviour changed (years facts, strength filter, injection screening) | 5 × 1 | 2026-11-29 19:36-19:41 | `8b17a9e` + uncommitted Phase 4, app fingerprint `3d4cb9970b53` |
 
 **Phase 4 result:** scores identical to the most recent baselines for all

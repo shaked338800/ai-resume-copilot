@@ -35,6 +35,20 @@ Results are git-ignored by default. To keep a run as a reference, copy it into
 [`evals/baselines/`](baselines/README.md) under a descriptive name and document it there.
 The only committed run so far is a **smoke** run (5 cases × 2 repetitions), not a complete baseline.
 
+## Output languages
+
+`run --output-language he` (or `es`) runs the same cases with the analysis
+text written in that language, exactly as the API's `output_language` does
+(default `en`). Each attempt then also records `checks.language`: how much of
+the model-written prose is in the requested language (`app.languages.detect_language`, the rough function-word /
+script heuristic), whether rewritten bullets are in the resume's language,
+and whether keywords are copied verbatim from the job description. Compare a
+run against an English run of the same cases for score, requirement-state,
+token and latency differences. Checks that match English words
+(`question_relevance`, injection obedience markers) aren't comparable across
+languages. Results so far, and what they don't show, are in
+[`baselines/phase2b-multilingual_2026-12-06.md`](baselines/phase2b-multilingual_2026-12-06.md).
+
 ## Cost and rate limits
 
 `run` uses real API quota. On Groq's free tier, one analysis is roughly

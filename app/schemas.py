@@ -1,7 +1,9 @@
 """Pydantic request/response models for the /analyze endpoint."""
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, Field
+from pydantic import BaseModel, BeforeValidator, Field, field_validator
+
+from app import languages
 
 # Bounds untrusted request text (abuse/cost control) and untrusted LLM output
 # (a hallucinating or prompt-injected model shouldn't be able to balloon the
@@ -13,11 +15,22 @@ MAX_RESPONSE_ITEM_LENGTH = 1_000
 MAX_SUMMARY_LENGTH = 2_000
 
 _ResponseListItem = Annotated[str, Field(max_length=MAX_RESPONSE_ITEM_LENGTH)]
+_ShortItem = Annotated[str, Field(max_length=200)]
 
 
 class ResumeAnalysisRequest(BaseModel):
     resume_text: str = Field(..., min_length=1, max_length=MAX_RESUME_TEXT_LENGTH)
     job_description: str = Field(..., min_length=1, max_length=MAX_JOB_DESCRIPTION_LENGTH)
+    # Language of the model-written analysis text (see app.languages).
+    # Optional; omitted means English, exactly as before.
+    output_language: str = Field(default=languages.DEFAULT_OUTPUT_LANGUAGE, max_length=10)
+
+    @field_validator("output_language")
+    @classmethod
+    def _supported_language(cls, value: str) -> str:
+        if not languages.is_supported(value):
+            raise ValueError(f"must be one of: {', '.join(languages.supported_codes())}")
+        return value
 
 
 class ResumeAnalysisResponse(BaseModel):
@@ -65,6 +78,57 @@ class ResumeAnalysisResult(ResumeAnalysisResponse):
     interview_question_details: list["InterviewQuestionDetail"] = Field(
         default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS
     )
+    # The same gaps as `gaps`, one entry each and in the same order, as data
+    # rather than English sentences, so clients can present them in any
+    # language. `gaps` keeps its English wording for existing clients.
+    gap_details: list["GapDetail"] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
+    # Language of the model-written text (summary, strengths, notes,
+    # suggestions, interview questions). Quotes, keywords and requirement
+    # text are as written in the inputs; rewritten bullets follow the
+    # resume's language; `gaps` and `note` stay English.
+    content_language: str = languages.DEFAULT_OUTPUT_LANGUAGE
+
+
+class ComponentLists(BaseModel):
+    """Which parts of a multi-skill requirement the resume shows, e.g.
+    shown ["Automated testing (pytest)"], missing ["CI/CD"]."""
+
+    shown: list[_ShortItem] = Field(default_factory=list, max_length=30)
+    partly: list[_ShortItem] = Field(default_factory=list, max_length=30)
+    missing: list[_ShortItem] = Field(default_factory=list, max_length=30)
+
+
+class GapDetail(BaseModel):
+    """One gap as data. `kind` says which explanation applies:
+
+    - negated: the resume states no experience with it (`transferable` lists
+      related skills it does show)
+    - years_short: `years_found` of `years_required` years
+    - listed: only listed, not shown in work or project experience
+    - components: some parts shown (`components`)
+    - related: not shown, but related experience is (`related`)
+    - partly: only partly shown
+    - model_note: assessed by the model; `note` is its explanation, and
+      `unverified` means no resume quote could be verified
+    - not_assessed: the model didn't assess it
+    - not_shown: not shown in the resume
+    - injection: instruction-like text was removed from `locations`
+      ("resume", "job_description"); no requirement
+
+    Requirement text, skill names and notes are given exactly as written."""
+
+    kind: str = Field(..., max_length=20)
+    requirement_id: str | None = Field(default=None, max_length=30)
+    requirement: str = Field(default="", max_length=MAX_RESPONSE_ITEM_LENGTH)
+    priority: str = Field(default="required", max_length=30)  # required | optional
+    years_found: float | None = None
+    years_required: float | None = None
+    components: ComponentLists | None = None
+    related: list[_ShortItem] = Field(default_factory=list, max_length=30)
+    transferable: list[_ShortItem] = Field(default_factory=list, max_length=30)
+    note: str = Field(default="", max_length=MAX_RESPONSE_ITEM_LENGTH)
+    unverified: bool = False
+    locations: list[str] = Field(default_factory=list, max_length=2)
 
 
 class InterviewQuestionDetail(BaseModel):
@@ -99,6 +163,12 @@ class RequirementScore(BaseModel):
     years_found: float | None = None
     years_required: float | None = None
     note: str = Field(default="", max_length=400)
+    # Structured form of `note` (which stays English): "" | components |
+    # not_assessed | model | model_unverified. model_note is the model's own
+    # explanation; note_components the shown / partly shown / missing parts.
+    note_code: str = Field(default="", max_length=20)
+    model_note: str = Field(default="", max_length=400)
+    note_components: ComponentLists | None = None
 
 
 class ScoreBreakdown(BaseModel):

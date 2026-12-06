@@ -146,6 +146,14 @@ export const TargetIcon = (props) => (
   </Svg>
 );
 
+export const GlobeIcon = (props) => (
+  <Svg {...props}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M3.5 12h17" />
+    <path d="M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5s1.1-6.1 3.4-8.5z" />
+  </Svg>
+);
+
 // GitHub mark (filled), drawn from simple shapes so no brand asset is bundled.
 export function GitHubIcon({ size = 18 }) {
   return (

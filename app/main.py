@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app import config
+from app import config, languages
 from app.schemas import (
     MAX_JOB_DESCRIPTION_LENGTH,
     MAX_RESUME_TEXT_LENGTH,
@@ -141,11 +141,11 @@ def _rate_limit_response(exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=429, content=rate_limit_response_body(info), headers=headers)
 
 
-def _run_analysis(resume_text: str, job_description: str, endpoint: str):
+def _run_analysis(resume_text: str, job_description: str, endpoint: str, output_language: str = "en"):
     """Shared error handling for both analysis endpoints. Provider errors are
     mapped to fixed client messages; details only go to the (redacted) log."""
     try:
-        return analyze_resume(resume_text, job_description)
+        return analyze_resume(resume_text, job_description, output_language=output_language)
     except litellm.RateLimitError as exc:
         return _rate_limit_response(exc)
     except HTTPException:
@@ -188,7 +188,7 @@ def health() -> dict:
     dependencies=[Depends(enforce_rate_limit)],
 )
 def analyze(request: ResumeAnalysisRequest) -> ResumeAnalysisResult:
-    return _run_analysis(request.resume_text, request.job_description, "/analyze")
+    return _run_analysis(request.resume_text, request.job_description, "/analyze", request.output_language)
 
 
 @app.post(
@@ -199,7 +199,14 @@ def analyze(request: ResumeAnalysisRequest) -> ResumeAnalysisResult:
 def analyze_upload(
     resume_pdf: UploadFile = File(...),
     job_description: str = Form(..., min_length=1, max_length=MAX_JOB_DESCRIPTION_LENGTH),
+    output_language: str = Form(default=languages.DEFAULT_OUTPUT_LANGUAGE, max_length=10),
 ) -> ResumeAnalysisResult:
+    # Checked first, before any PDF work: an unsupported language is a client error.
+    if not languages.is_supported(output_language):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unsupported output_language. Use one of: {', '.join(languages.supported_codes())}.",
+        )
     file_bytes = resume_pdf.file.read(MAX_UPLOAD_BYTES + 1)
     if len(file_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(
@@ -235,4 +242,4 @@ def analyze_upload(
             ),
         )
 
-    return _run_analysis(resume_text, job_description, "/analyze/upload")
+    return _run_analysis(resume_text, job_description, "/analyze/upload", output_language)

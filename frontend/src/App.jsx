@@ -3,6 +3,7 @@ import "./App.css";
 import UploadForm from "./components/UploadForm";
 import ResultsPanel from "./components/ResultsPanel";
 import ExampleAnalysis from "./components/ExampleAnalysis";
+import LanguageSwitcher from "./components/LanguageSwitcher";
 import {
   LogoMark,
   AlertIcon,
@@ -13,44 +14,56 @@ import {
   TargetIcon,
 } from "./components/Icons";
 import { analyzeResumeUpload } from "./api";
-import { DISCLAIMER } from "./analysis";
+import { describeError } from "./errors";
+import { useI18n } from "./i18n/context";
+import { splitTags } from "./i18n/core";
 
 const REPO_URL = "https://github.com/shaked338800/ai-resume-copilot";
 
 const BENEFITS = [
-  {
-    icon: TargetIcon,
-    title: "Evidence-based score",
-    text: "Each requirement is checked against your resume. The score is calculated from that evidence, not guessed by the AI.",
-  },
-  {
-    icon: EditIcon,
-    title: "Grounded rewrites",
-    text: "Bullets are reworded from lines already in your resume. Claims that can't be verified are removed.",
-  },
-  {
-    icon: ChatIcon,
-    title: "Interview prep for the role",
-    text: "Questions matched to the role, its seniority and your gaps, partly from a curated question bank.",
-  },
+  { icon: TargetIcon, key: "score" },
+  { icon: EditIcon, key: "rewrites" },
+  { icon: ChatIcon, key: "interview" },
 ];
 
+function HeroTitle() {
+  const { t } = useI18n();
+  return (
+    <h1 id="hero-title">
+      {splitTags(t("hero.title")).map(({ text, tag }, i) =>
+        tag === "accent" ? (
+          <span key={i} className="accent-text">
+            {text}
+          </span>
+        ) : (
+          text
+        ),
+      )}
+    </h1>
+  );
+}
+
 export default function App() {
+  const { t, lang } = useI18n();
   const [status, setStatus] = useState("idle"); // idle | loading | error | success
   const [result, setResult] = useState(null);
-  const [errorMessage, setErrorMessage] = useState("");
+  // The error itself is kept (not its text), so it can be described again in
+  // another language if the user switches.
+  const [error, setError] = useState(null);
   const outputRef = useRef(null);
 
   async function handleSubmit(file, jobDescription) {
     setStatus("loading");
-    setErrorMessage("");
+    setError(null);
 
     try {
-      const data = await analyzeResumeUpload(file, jobDescription);
+      // The analysis is written in the interface language chosen now; a
+      // later switch keeps it as it is (see ScoreOverview's content note).
+      const data = await analyzeResumeUpload(file, jobDescription, lang);
       setResult(data);
       setStatus("success");
-    } catch (error) {
-      setErrorMessage(error.message);
+    } catch (caught) {
+      setError(caught);
       setStatus("error");
     }
   }
@@ -62,20 +75,25 @@ export default function App() {
     }
   }, [status]);
 
+  const errorText = status === "error" ? describeError(error, t, lang) : null;
+
   return (
     <>
       <div className="backdrop" aria-hidden="true" />
       <div className="page">
         <header className="topbar">
-          <a className="brand" href="#top" aria-label="AI Resume Copilot, back to top">
+          <a className="brand" href="#top" aria-label={t("nav.home")}>
             <LogoMark />
-            <span className="brand-name">AI Resume Copilot</span>
+            <span className="brand-name" lang="en">
+              AI Resume Copilot
+            </span>
           </a>
-          <nav className="topnav" aria-label="Main">
-            <a href="#how-it-works">How it works</a>
+          <nav className="topnav" aria-label={t("nav.label")}>
+            <a href="#how-it-works">{t("nav.howItWorks")}</a>
+            <LanguageSwitcher />
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="topnav-github">
               <GitHubIcon size={17} />
-              <span>GitHub</span>
+              <span>{t("nav.github")}</span>
             </a>
           </nav>
         </header>
@@ -83,16 +101,11 @@ export default function App() {
         <main id="top">
           <section className="hero" aria-labelledby="hero-title">
             <div className="hero-copy">
-              <p className="eyebrow">Resume vs. job description</p>
-              <h1 id="hero-title">
-                See how your resume <span className="accent-text">measures up</span> to the job.
-              </h1>
-              <p className="hero-lede">
-                Upload your resume and paste a job description. You get a match score built from evidence in your
-                resume, the gaps to close, and the questions to prepare for.
-              </p>
+              <p className="eyebrow">{t("hero.eyebrow")}</p>
+              <HeroTitle />
+              <p className="hero-lede">{t("hero.lede")}</p>
               <a className="hero-cta" href="#analyze">
-                Start an analysis
+                {t("hero.cta")}
                 <ArrowDownIcon size={16} />
               </a>
             </div>
@@ -101,21 +114,21 @@ export default function App() {
             </div>
           </section>
 
-          <section id="how-it-works" className="benefits" aria-label="How it works">
-            {BENEFITS.map(({ icon: Icon, title, text }) => (
-              <div key={title} className="benefit">
+          <section id="how-it-works" className="benefits" aria-label={t("benefits.label")}>
+            {BENEFITS.map(({ icon: Icon, key }) => (
+              <div key={key} className="benefit">
                 <span className="benefit-icon">
                   <Icon size={18} />
                 </span>
                 <div>
-                  <h2 className="benefit-title">{title}</h2>
-                  <p className="benefit-text">{text}</p>
+                  <h2 className="benefit-title">{t(`benefits.${key}.title`)}</h2>
+                  <p className="benefit-text">{t(`benefits.${key}.text`)}</p>
                 </div>
               </div>
             ))}
           </section>
 
-          <section id="analyze" className="analyze" aria-label="Analyze your resume">
+          <section id="analyze" className="analyze" aria-label={t("form.sectionLabel")}>
             <UploadForm onSubmit={handleSubmit} loading={status === "loading"} />
           </section>
 
@@ -124,11 +137,8 @@ export default function App() {
               <div className="loading-card" role="status">
                 <span className="spinner" aria-hidden="true" />
                 <div>
-                  <p className="loading-title">Analyzing your resume</p>
-                  <p className="loading-subtitle">
-                    Checking each job requirement against your resume. This can take a little while, so keep
-                    this page open.
-                  </p>
+                  <p className="loading-title">{t("status.loadingTitle")}</p>
+                  <p className="loading-subtitle">{t("status.loadingText")}</p>
                 </div>
               </div>
             )}
@@ -137,8 +147,16 @@ export default function App() {
               <div className="error-card" role="alert">
                 <AlertIcon size={20} />
                 <div>
-                  <p className="error-title">The analysis didn't finish</p>
-                  <p className="error-message">{errorMessage}</p>
+                  <p className="error-title">{t("status.errorTitle")}</p>
+                  <p className="error-message">{errorText.message}</p>
+                  {errorText.detail && (
+                    <p className="error-detail">
+                      {t("status.serverDetail")}{" "}
+                      <bdi lang="en" dir="ltr">
+                        {errorText.detail}
+                      </bdi>
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -148,7 +166,7 @@ export default function App() {
         </main>
 
         <footer className="footer">
-          <p>{DISCLAIMER}</p>
+          <p>{t("disclaimer")}</p>
         </footer>
       </div>
     </>

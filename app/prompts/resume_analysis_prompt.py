@@ -8,6 +8,8 @@ verbatim resume quotes that the server verifies.
 """
 import json
 
+from app import languages
+
 # Keep the field list here in sync with app.schemas.LLMResumeAnalysis.
 RESPONSE_JSON_SCHEMA_HINT = """{
   "summary": "<2-3 sentence overview of the candidate's fit; do not state a numeric score>",
@@ -68,12 +70,62 @@ HONESTY_RULES = (
 )
 
 
+def _bullet_rule(lang: languages.OutputLanguage, resume_language: str | None) -> str:
+    """Rewritten bullets are pasted into the resume, so they stay in the
+    resume's language. Naming that language outright (detected by the
+    server) is followed far more reliably than describing it."""
+    head = "- tailored_bullet_points[].bullet is the one exception: it is pasted into the resume"
+    if languages.is_supported(resume_language):
+        name = languages.get(resume_language).name
+        never = f", never in {lang.name}" if name != lang.name else ""
+        return (
+            f"{head}, and the resume is written in {name}, so write every bullet in "
+            f"{name}, the same language as its evidence quote{never}.\n"
+        )
+    return (
+        f"{head}, so write each bullet in the same language as its own evidence quote "
+        f"(the resume's language), not in {lang.name} unless that quote is in {lang.name}.\n"
+    )
+
+
+def language_instructions(output_language: str, resume_language: str | None = None) -> str:
+    """The output-language block for the system prompt; empty for English,
+    whose prompt stays exactly as it was. Only reader-facing prose changes
+    language: quotes, keywords, technology names and JSON values the server
+    checks stay as they are, so evidence verification, keyword grounding and
+    scoring work exactly as in English. resume_language is the resume's
+    detected language (languages.detect_language), or None if unknown."""
+    if output_language == languages.DEFAULT_OUTPUT_LANGUAGE:
+        return ""
+    lang = languages.get(output_language)
+    rules = (
+        f"OUTPUT LANGUAGE: {lang.name}.\n"
+        f"- Write these fields in {lang.name}: summary, strengths, "
+        "requirement_assessments[].note, resume_improvement_suggestions and "
+        "interview_questions[].question. The question bank is in English: write "
+        f"questions adapted from it in {lang.name} too (source stays the bank id).\n"
+        + _bullet_rule(lang, resume_language)
+        + "- Never translate, transliterate or reword: evidence quotes (copy them "
+        "verbatim from the resume, in the resume's language), recommended_keywords "
+        "(copy them exactly as written in the job description), requirement ids, "
+        "JSON keys, status values and source values.\n"
+        "- Keep technology, product, framework, programming-language and company "
+        "names, certifications and technical acronyms exactly as written in the "
+        "inputs (e.g. Python, Kubernetes, CI/CD, AWS, PostgreSQL); do not translate "
+        "or transliterate them.\n"
+        "- Write numbers as digits. Do not add facts while writing in "
+        f"{lang.name}; the factual-accuracy rules apply unchanged."
+    )
+    return rules + ("\n" + lang.style if lang.style else "")
+
+
 def build_messages(
     resume_text: str,
     job_description: str,
     requirements: list[dict] | None = None,
     candidate_facts: dict | None = None,
     injection_locations: list[str] | None = None,
+    output_language: str = languages.DEFAULT_OUTPUT_LANGUAGE,
 ) -> list[dict]:
     """Builds the chat messages sent to the LLM via LiteLLM.
 
@@ -128,6 +180,9 @@ def build_messages(
         "markdown, no commentary) matching exactly this shape:\n"
         f"{RESPONSE_JSON_SCHEMA_HINT}"
     )
+    language_block = language_instructions(output_language, languages.detect_language(resume_text))
+    if language_block:
+        system_prompt += "\n\n" + language_block
     data_blocks = ""
     if requirements is not None:
         data_blocks += f"<job_requirements>\n{json.dumps(requirements)}\n</job_requirements>\n\n"

@@ -52,6 +52,7 @@
 }
 
 .brand-name {
+  white-space: nowrap;
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -82,7 +83,7 @@
 }
 
 .topnav .topnav-github {
-  margin-left: 4px;
+  margin-inline-start: 4px;
   padding: 7px 14px;
   border: 1px solid var(--line-strong);
 }
@@ -90,6 +91,107 @@
 .topnav .topnav-github:hover {
   border-color: var(--accent-line);
   background: var(--accent-soft);
+}
+
+/* ---------- Language menu ---------- */
+
+.lang {
+  position: relative;
+}
+
+.lang-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.lang-button:hover,
+.lang-button.is-open {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.lang-button.is-open {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.lang-code {
+  min-width: 2.2ch;
+  letter-spacing: 0.06em;
+}
+
+.lang-code:lang(he) {
+  letter-spacing: 0;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  z-index: 20;
+  min-width: 176px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -18px rgba(0, 0, 0, 0.85);
+  animation: menu-in 0.14s var(--ease);
+}
+
+.lang-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.lang-option:hover,
+.lang-option:focus-visible {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.lang-option:focus-visible {
+  outline-offset: -2px;
+}
+
+.lang-option.is-selected {
+  color: var(--text);
+}
+
+.lang-option svg {
+  color: var(--accent-hi);
 }
 
 /* ---------- Entrance motion ---------- */
@@ -573,6 +675,12 @@ textarea:focus-visible {
   border-top: 1px solid var(--line);
 }
 
+.upload-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .upload-note {
   font-size: 13px;
   color: var(--text-muted);
@@ -591,7 +699,8 @@ textarea:focus-visible {
   justify-content: center;
   gap: 8px;
   flex-shrink: 0;
-  padding: 13px 22px 13px 26px;
+  padding-block: 13px;
+  padding-inline: 26px 22px;
   font-size: 15px;
   font-weight: 600;
   color: var(--accent-ink);
@@ -702,6 +811,12 @@ button:disabled {
   margin-top: 2px;
   font-size: 14px;
   color: var(--text-secondary);
+}
+
+.error-detail {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 .spinner {
@@ -957,7 +1072,8 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px 7px 10px;
+  padding-block: 7px;
+  padding-inline: 10px 14px;
   font-size: 14px;
   font-weight: 600;
   color: var(--accent-hi);
@@ -994,7 +1110,7 @@ button:disabled {
 
 .requirement-row {
   display: grid;
-  grid-template-columns: 100px 1fr;
+  grid-template-columns: var(--pill-column, 100px) 1fr;
   gap: 14px;
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
@@ -1005,6 +1121,7 @@ button:disabled {
 }
 
 .state-pill {
+  white-space: nowrap;
   justify-self: start;
   align-self: start;
   padding: 2px 10px;
@@ -1480,6 +1597,21 @@ button:disabled {
     display: none;
   }
 
+  /* Room for the language menu: GitHub shows its icon only, and keeps its
+     name for screen readers. */
+  .topnav .topnav-github {
+    padding: 7px 9px;
+  }
+
+  .topnav-github span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .hero {
     padding: 16px 0 24px;
   }
@@ -1540,4 +1672,137 @@ button:disabled {
     grid-template-columns: 1fr;
     gap: 6px;
   }
+}
+
+/* ---------- Right-to-left and Hebrew ---------- */
+
+/* Note shown above results while analysis content is English-only in other
+   interface languages. */
+.content-note {
+  margin-top: 18px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+/* Each pasted line takes its own direction (an English job description stays
+   readable in a Hebrew interface, and the reverse). */
+textarea {
+  unicode-bidi: plaintext;
+}
+
+/* Arrows that mean "forward" point the other way right to left. */
+[dir="rtl"] .primary-button svg {
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] .primary-button:hover:not(:disabled) svg {
+  transform: translateX(-2px) scaleX(-1);
+}
+
+[dir="rtl"] .requirement-details summary svg {
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] .requirement-details[open] summary svg {
+  transform: scaleX(-1) rotate(90deg);
+}
+
+/* Hebrew has no capitals, and letter spacing breaks up its word shapes:
+   small labels drop the uppercase/tracking treatment and use the text face,
+   and headings keep Heebo's own spacing and a little more line height. */
+:lang(he) .eyebrow,
+:lang(he) .example-badge {
+  font-family: var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:lang(he) .eyebrow {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:lang(he) .example-badge {
+  font-size: 12px;
+}
+
+:lang(he) h1,
+:lang(he) h2,
+:lang(he) h3 {
+  letter-spacing: 0;
+}
+
+:lang(he) .hero h1 {
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+
+/* Status pills: a column wide enough for the longest label per language. */
+:lang(he) .requirement-row {
+  --pill-column: 112px;
+}
+
+:lang(es) .requirement-row {
+  --pill-column: 124px;
+}
+
+/* In a right-to-left interface, English text set inside page furniture
+   still lines up with it: the summary under its heading, a file name beside
+   its icon, sample requirements next to their status dot. (These elements
+   keep their own text direction; only the alignment follows the page.) */
+[dir="rtl"] .overview-summary,
+[dir="rtl"] .file-card-name,
+[dir="rtl"] .example-req {
+  text-align: right;
+}
+
+/* The reverse: a summary written in Hebrew, shown after switching to a
+   left-to-right interface, still lines up under its heading. */
+[dir="ltr"] .overview-summary {
+  text-align: left;
+}
+
+:lang(he) .char-count {
+  font-family: var(--sans);
+}
+
+/* Very narrow phones: tighter navbar spacing so brand, language menu and
+   GitHub fit on one line, and room for longer button labels. */
+@media (max-width: 360px) {
+  .brand {
+    gap: 8px;
+  }
+
+  .topnav {
+    gap: 2px;
+  }
+
+  .topnav .topnav-github {
+    margin-inline-start: 0;
+  }
+
+  .lang-button {
+    padding-inline: 8px;
+  }
+
+  .primary-button {
+    padding-inline: 18px 16px;
+  }
+}
+
+/* A detail or note in another script than its row (a Hebrew note under an
+   English requirement, or the reverse) keeps its own reading direction but
+   lines up with the row's text, as in the PDF report. */
+.item[dir="ltr"] .item-detail,
+.requirement-row[dir="ltr"] .requirement-note {
+  text-align: left;
+}
+
+.item[dir="rtl"] .item-detail,
+.requirement-row[dir="rtl"] .requirement-note {
+  text-align: right;
 }

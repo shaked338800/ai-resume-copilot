@@ -1,17 +1,22 @@
 import { AlertIcon, ChevronIcon, QuoteIcon } from "./Icons";
 import ScoreRing from "./ScoreRing";
+import { useI18n } from "../i18n/context";
+import { isSupported } from "../i18n/core";
 import {
-  INJECTION_NOTICE,
-  STATE_LABEL,
   bandFor,
+  bandLabel,
   clampScore,
+  contentDir,
   countStates,
   coverageSentence,
+  requirementNote,
+  stateLabel,
   stateOf,
   supportingQuote,
 } from "../analysis";
 
 function CoverageBar({ requirements, label }) {
+  const { t } = useI18n();
   const total = requirements.reduce((sum, r) => sum + (r.weight || 1), 0);
   return (
     <div className="coverage-bar" role="img" aria-label={label}>
@@ -20,31 +25,40 @@ function CoverageBar({ requirements, label }) {
           key={r.id}
           className={`coverage-segment is-${stateOf(r)}`}
           style={{ flexGrow: (r.weight || 1) / total }}
-          title={`${STATE_LABEL[stateOf(r)]}: ${r.text}`}
+          title={t("coverage.segmentTitle", { state: stateLabel(stateOf(r), t), requirement: r.text })}
         />
       ))}
     </div>
   );
 }
 
+// Requirement text comes from the job description and quotes from the
+// resume: both are shown as written, in their own direction.
 function RequirementDetails({ requirements }) {
+  const { t } = useI18n();
   return (
     <details className="requirement-details">
       <summary>
         <ChevronIcon size={15} />
-        See the evidence for each requirement
+        {t("coverage.evidenceToggle")}
       </summary>
       <ul className="requirement-list">
         {requirements.map((r) => {
           const state = stateOf(r);
           const quote = supportingQuote(r);
+          const note = requirementNote(r, t);
           return (
-            <li key={r.id} className="requirement-row">
-              <span className={`state-pill is-${state}`}>{STATE_LABEL[state]}</span>
+            <li key={r.id} className="requirement-row" dir={contentDir(r.text)}>
+              <span className={`state-pill is-${state}`}>{stateLabel(state, t)}</span>
               <div className="requirement-body">
                 <p className="requirement-text" dir="auto">
                   {r.text}
-                  {r.priority === "optional" && <span className="requirement-optional"> (nice to have)</span>}
+                  {r.priority === "optional" && (
+                    <span className="requirement-optional">
+                      {" "}
+                      <bdi>{t("coverage.niceToHaveMarker")}</bdi>
+                    </span>
+                  )}
                 </p>
                 {quote && (
                   <p className="requirement-quote">
@@ -52,7 +66,7 @@ function RequirementDetails({ requirements }) {
                     <span dir="auto">{quote}</span>
                   </p>
                 )}
-                {r.note && (!quote || state === "partial") && <p className="requirement-note" dir="auto">{r.note}</p>}
+                {note && (!quote || state === "partial") && <p className="requirement-note" dir="auto">{note}</p>}
               </div>
             </li>
           );
@@ -62,14 +76,33 @@ function RequirementDetails({ requirements }) {
   );
 }
 
-export default function ScoreOverview({ score, summary, breakdown, injectionSuspected, action }) {
+function CoverageGroup({ title, requirements }) {
+  const { t } = useI18n();
+  const sentence = coverageSentence(countStates(requirements), requirements.length, t);
+  return (
+    <>
+      <div className="coverage-row">
+        <p className="coverage-title">{title}</p>
+        <p className="coverage-count">{sentence}</p>
+      </div>
+      <CoverageBar requirements={requirements} label={t("coverage.barLabel", { group: title, sentence })} />
+    </>
+  );
+}
+
+// Older API versions don't report a content language; their analyses are English.
+function contentNote(contentLanguage, t) {
+  return t(`results.contentNote.${isSupported(contentLanguage) ? contentLanguage : "en"}`);
+}
+
+export default function ScoreOverview({ score, summary, breakdown, injectionSuspected, contentLanguage = "en", action }) {
+  const { t, lang } = useI18n();
   const clamped = clampScore(score);
   const band = bandFor(clamped);
+  const label = bandLabel(band, t);
   const requirements = breakdown?.requirements ?? [];
   const required = requirements.filter((r) => r.priority === "required");
   const optional = requirements.filter((r) => r.priority === "optional");
-  const requiredCounts = countStates(required);
-  const optionalCounts = countStates(optional);
 
   return (
     <section className="overview" aria-labelledby="overview-title">
@@ -78,45 +111,32 @@ export default function ScoreOverview({ score, summary, breakdown, injectionSusp
           score={clamped}
           tone={band.tone}
           size={156}
-          label={`Match score ${clamped} out of 100, ${band.label}`}
+          label={t("score.ringLabel", { score: clamped, band: label })}
         />
         <div className="overview-headline">
           <h2 id="overview-title" className={`band-label is-${band.tone}`}>
-            {band.label}
+            {label}
           </h2>
           <p className="overview-summary" dir="auto">{summary}</p>
         </div>
         {action && <div className="overview-action">{action}</div>}
       </div>
 
+      {/* Until analysis output is localized, say so instead of leaving
+          English results unexplained in another interface language. */}
+      {/* The analysis keeps the language it was written in; after a language
+          switch, say which one (results are never re-generated silently). */}
+      {contentLanguage !== lang && <p className="content-note">{contentNote(contentLanguage, t)}</p>}
+
       {required.length > 0 && (
         <div className="coverage">
-          <div className="coverage-row">
-            <p className="coverage-title">Required</p>
-            <p className="coverage-count">{coverageSentence(requiredCounts, required.length)}</p>
-          </div>
-          <CoverageBar
-            requirements={required}
-            label={`Required: ${coverageSentence(requiredCounts, required.length)}`}
-          />
-
-          {optional.length > 0 && (
-            <>
-              <div className="coverage-row">
-                <p className="coverage-title">Nice to have</p>
-                <p className="coverage-count">{coverageSentence(optionalCounts, optional.length)}</p>
-              </div>
-              <CoverageBar
-                requirements={optional}
-                label={`Nice to have: ${coverageSentence(optionalCounts, optional.length)}`}
-              />
-            </>
-          )}
+          <CoverageGroup title={t("coverage.required")} requirements={required} />
+          {optional.length > 0 && <CoverageGroup title={t("coverage.optional")} requirements={optional} />}
 
           <ul className="legend" aria-hidden="true">
-            <li><span className="legend-swatch is-met" />Met</li>
-            <li><span className="legend-swatch is-partial" />Partly met</li>
-            <li><span className="legend-swatch is-missing" />Missing</li>
+            <li><span className="legend-swatch is-met" />{stateLabel("met", t)}</li>
+            <li><span className="legend-swatch is-partial" />{stateLabel("partial", t)}</li>
+            <li><span className="legend-swatch is-missing" />{stateLabel("missing", t)}</li>
           </ul>
 
           <RequirementDetails requirements={requirements} />
@@ -126,7 +146,7 @@ export default function ScoreOverview({ score, summary, breakdown, injectionSusp
       {injectionSuspected && (
         <p className="overview-notice">
           <AlertIcon size={16} />
-          {INJECTION_NOTICE}
+          {t("results.injectionNotice")}
         </p>
       )}
     </section>

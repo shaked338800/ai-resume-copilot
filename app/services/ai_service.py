@@ -25,9 +25,10 @@ from pydantic import ValidationError
 
 from app import config
 from app.prompts.resume_analysis_prompt import RESPONSE_JSON_SCHEMA_HINT, build_messages
+from app import languages
 from app.schemas import LLMResumeAnalysis, ResumeAnalysisResult
 from app.security_utils import redact_secrets, truncate
-from app.schemas import EvidenceItem, InterviewQuestionDetail, RequirementScore, ScoreBreakdown
+from app.schemas import EvidenceItem, GapDetail, InterviewQuestionDetail, RequirementScore, ScoreBreakdown
 from app.services.grounding import ground_analysis
 from app.services.injection import remove_suspected_injections
 from app.services.requirements import Requirement, parse_requirements
@@ -43,7 +44,7 @@ from app.services.resume_profile import (
 from app.services.scoring import (
     SCORING_VERSION,
     ScoreResult,
-    gaps_from_results,
+    gap_entries,
     mentions_not_only_negated,
     score_requirements,
     strength_supported,
@@ -220,6 +221,7 @@ class AnalysisContext:
     retrieval_profile: object = None
     context_messages: list[dict] = field(default_factory=list)
     retrieved: dict = field(default_factory=dict)  # bank id -> question, from tool calls
+    output_language: str = languages.DEFAULT_OUTPUT_LANGUAGE
 
 
 def _prepare(resume_text: str, job_description: str, reference_date: dt.date | None) -> AnalysisContext:
@@ -315,14 +317,30 @@ def _prompt_data(ctx: AnalysisContext) -> tuple[list[dict], dict]:
 
 
 def analyze_resume(
-    resume_text: str, job_description: str, reference_date: dt.date | None = None
+    resume_text: str,
+    job_description: str,
+    reference_date: dt.date | None = None,
+    output_language: str = languages.DEFAULT_OUTPUT_LANGUAGE,
 ) -> ResumeAnalysisResult:
     """reference_date fixes "today" for experience calculations (evaluations
-    pass an explicit date for reproducibility; the API uses the current date)."""
+    pass an explicit date for reproducibility; the API uses the current date).
+
+    output_language sets the language of the model-written text (summary,
+    strengths, notes, suggestions, interview questions). It doesn't change the
+    number of model calls, the score, retrieval or any check: evidence quotes
+    and keywords stay verbatim, and bullets stay in the resume's language."""
+    if not languages.is_supported(output_language):
+        raise ValueError(f"Unsupported output language: {output_language!r}")
     ctx = _prepare(resume_text, job_description, reference_date)
+    ctx.output_language = output_language
     requirements_data, facts = _prompt_data(ctx)
     messages = build_messages(
-        ctx.resume_text, ctx.job_description, requirements_data, facts, ctx.injection_locations
+        ctx.resume_text,
+        ctx.job_description,
+        requirements_data,
+        facts,
+        ctx.injection_locations,
+        output_language=output_language,
     )
     ctx.context_messages = list(messages)  # system + user only, for repair
     context_messages = ctx.context_messages
@@ -398,6 +416,7 @@ def _analyze_with_deterministic_fallback(
             "Adapt the retrieved questions into interview_questions as instructed "
             "earlier, follow the factual-accuracy rules, and return ONLY the final "
             "JSON object - no tools, no markdown, no commentary."
+            + _language_reminder(ctx.output_language)
         ),
     }
     response = _llm_call(
@@ -458,7 +477,19 @@ def _try_parse(raw_content: str) -> LLMResumeAnalysis | None:
     return analysis
 
 
-def _repair_json_via_llm(raw_content: str, context_messages: list[dict]) -> str:
+def _language_reminder(output_language: str) -> str:
+    """For the fallback and repair calls of a non-English analysis (empty for
+    English, so those prompts are unchanged)."""
+    if output_language == languages.DEFAULT_OUTPUT_LANGUAGE:
+        return ""
+    return (
+        f" Follow the OUTPUT LANGUAGE rules from the system instructions: prose in "
+        f"{languages.get(output_language).name}; quotes, keywords and technology names "
+        "exactly as written; bullets in the resume's language."
+    )
+
+
+def _repair_json_via_llm(raw_content: str, context_messages: list[dict], output_language: str = "en") -> str:
     """One bounded repair attempt for a non-empty but malformed reply. The
     model gets the original context (system prompt, resume, job description,
     keyword analysis) plus its own reply, and is told to reformat - not to
@@ -477,6 +508,7 @@ def _repair_json_via_llm(raw_content: str, context_messages: list[dict]) -> str:
                 "Use only the analysis in your previous reply and the resume and job "
                 "description above. Do not add new claims about the candidate, and "
                 "follow the factual-accuracy rules."
+                + _language_reminder(output_language)
             ),
         },
     ]
@@ -496,7 +528,7 @@ def _finalize(raw_content: str | None, ctx: AnalysisContext) -> ResumeAnalysisRe
             "Could not parse LLM output as a complete analysis (%d chars); attempting one repair.",
             len(raw_content),
         )
-        repaired_content = _repair_json_via_llm(raw_content, ctx.context_messages)
+        repaired_content = _repair_json_via_llm(raw_content, ctx.context_messages, ctx.output_language)
         analysis = _try_parse(repaired_content)
         if analysis is None:
             logger.warning(
@@ -505,7 +537,7 @@ def _finalize(raw_content: str | None, ctx: AnalysisContext) -> ResumeAnalysisRe
             )
             raise HTTPException(status_code=502, detail=INVALID_RESPONSE_DETAIL)
 
-    result, report = ground_analysis(analysis, ctx.resume_text, ctx.job_description)
+    result, report = ground_analysis(analysis, ctx.resume_text, ctx.job_description, ctx.output_language)
     removed = report.total_removed
 
     # Bullets must rest on work/project evidence, not on a skills list, and
@@ -545,14 +577,18 @@ def _finalize(raw_content: str | None, ctx: AnalysisContext) -> ResumeAnalysisRe
         ][:6]
     result.strengths = strengths
 
-    gaps = gaps_from_results(score.requirements)
+    entries = gap_entries(score.requirements)
     if ctx.injection_locations:
-        gaps.append(
+        entries.append((
             "Red flag: instruction-like text aimed at AI screening was removed from the "
-            + " and ".join(loc.replace("_", " ") for loc in ctx.injection_locations)
-        )
-    result.gaps = gaps[:30]
+            + " and ".join(loc.replace("_", " ") for loc in ctx.injection_locations),
+            {"kind": "injection", "locations": list(ctx.injection_locations)},
+        ))
+    entries = entries[:30]
+    result.gaps = [text for text, _ in entries]
+    result.gap_details = [_gap_detail(detail) for _, detail in entries]
     result.match_score = score.score
+    result.content_language = ctx.output_language
     result.removed_unsupported_items = removed
     result.prompt_injection_suspected = bool(ctx.injection_locations)
     result.prompt_injection_locations = list(ctx.injection_locations)
@@ -561,6 +597,15 @@ def _finalize(raw_content: str | None, ctx: AnalysisContext) -> ResumeAnalysisRe
     result.interview_question_details = details
     result.interview_questions = [d.question for d in details]
     return result
+
+
+def _gap_detail(detail: dict) -> GapDetail:
+    # Same bounds as the `gaps` strings and requirement texts.
+    clipped = dict(detail)
+    for key in ("requirement", "note"):
+        if key in clipped:
+            clipped[key] = clipped[key][:1000]
+    return GapDetail(**clipped)
 
 
 _SELF_REFERENCE_RE = re.compile(
@@ -616,6 +661,9 @@ def _breakdown(score: ScoreResult, ctx: AnalysisContext) -> ScoreBreakdown:
                 years_found=r.years_found,
                 years_required=r.requirement.min_years,
                 note=r.note[:400],
+                note_code=r.note_code,
+                model_note=r.model_note[:400],
+                note_components=r.note_components,
             )
             for r in score.requirements[:30]
         ],

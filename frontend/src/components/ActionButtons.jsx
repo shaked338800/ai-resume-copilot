@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, DownloadIcon } from "./Icons";
+import { useI18n } from "../i18n/context";
 
 // Shows a result state ("Copied", "Copy failed"...) for a moment, then resets.
 function useTransientState() {
@@ -50,15 +51,11 @@ function withTimeout(promise, ms) {
 // a rejected or stalled write shows "Copy failed". Only the latest click's
 // outcome is shown. The label sits in a polite live region so screen readers
 // announce it too.
-export function CopyButton({
-  text,
-  html,
-  label = "Copy",
-  copiedLabel = "Copied",
-  failedLabel = "Copy failed",
-  ariaLabel,
-  className = "copy-button",
-}) {
+export function CopyButton({ text, html, label, copiedLabel, failedLabel, ariaLabel, className = "copy-button" }) {
+  const { t } = useI18n();
+  label ??= t("actions.copy");
+  copiedLabel ??= t("actions.copied");
+  failedLabel ??= t("actions.copyFailed");
   const [state, , flash] = useTransientState();
   const attempt = useRef(0);
 
@@ -87,15 +84,18 @@ export function CopyButton({
 }
 
 const DOWNLOAD_LABEL = {
-  idle: "Download report",
-  working: "Preparing PDF…",
-  done: "Report downloaded",
-  failed: "Couldn't create the PDF",
+  idle: "actions.download",
+  working: "actions.downloading",
+  done: "actions.downloaded",
+  failed: "actions.downloadFailed",
 };
 
 // Builds the PDF in the browser. The report module (and jsPDF) is fetched only
 // on first use, so the results page itself stays light.
+// The report's headings and labels follow the interface language; the
+// analysis content in it is reproduced as it is.
 export function DownloadReportButton({ result }) {
+  const i18n = useI18n();
   const [state, setState, flash] = useTransientState();
 
   async function download() {
@@ -103,7 +103,7 @@ export function DownloadReportButton({ result }) {
     setState("working");
     try {
       const { downloadReport } = await import("../reportPdf.js");
-      await downloadReport(result);
+      await downloadReport(result, { i18n });
       flash("done", 2400);
     } catch (error) {
       console.error("Could not create the PDF report", error);
@@ -119,7 +119,7 @@ export function DownloadReportButton({ result }) {
       aria-busy={state === "working"}
     >
       {state === "done" ? <CheckIcon size={15} /> : <DownloadIcon size={15} />}
-      <span aria-live="polite">{DOWNLOAD_LABEL[state]}</span>
+      <span aria-live="polite">{i18n.t(DOWNLOAD_LABEL[state])}</span>
     </button>
   );
 }

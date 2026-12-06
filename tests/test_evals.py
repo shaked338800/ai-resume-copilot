@@ -520,3 +520,13 @@ def test_self_referential_and_non_software_retrieval_checks():
     assert summary["self_referential_question_rate"] == 1.0
     assert summary["bank_questions_for_non_software_roles"] == 1
     assert summary["retrieved_question_share"] == 0.5
+
+
+def test_text_language_heuristic_for_output_language_checks():
+    from evals.checks import text_language
+
+    assert text_language("A strong backend engineer with Python experience.") == "en"
+    assert text_language("Ingeniero backend con experiencia en Python y FastAPI.") == "es"
+    assert text_language("¿Cómo diseñarías una API?") == "es"
+    assert text_language("מועמד חזק עם ניסיון ב-Python") == "he"
+    assert text_language("Kubernetes") is None

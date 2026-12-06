@@ -250,11 +250,23 @@ not tuned to individual evaluation cases, and the held-out challenge set
   requirement with several components names them, e.g. "Automated testing and
   CI/CD (shown: Automated testing (pytest); missing: CI/CD)"; the same text is
   the requirement's `note` in `score_breakdown`.
+- **Structured gaps and notes.** The `gaps` strings and requirement `note`s
+  are English. The same information is also returned as data, built in the
+  same function so the two can't drift apart: `gap_details` (one entry per
+  gap, in the same order: a `kind` such as `years_short`, `components`,
+  `related`, `negated`, `listed`, `model_note`, `not_shown` or `injection`,
+  plus the requirement text and the values that kind needs) and, per
+  requirement, `note_code`, `model_note` and `note_components`. The frontend
+  words gaps and notes in the interface language from this data; in English
+  its wording equals the API's strings (checked by `npm run i18n:check`).
+  Requirement text, skill names and the model's notes are passed through
+  exactly as written.
 - **Strengths** from the model are kept only if every skill they name is
   demonstrated (or a credential is present), and only if any years they claim
   fit the computed experience: no more than the whole dated career, and no
   more than the scoped years of a years requirement whose scope they name
-  (0.5-year rounding tolerance). The model is also given those scoped years
+  (0.5-year rounding tolerance). Years are recognized in every output
+  language ("5 years", "5 años", "5 o más años", "5 שנות", "שנתיים" = 2). The model is also given those scoped years
   (`scoped_experience_years` in `candidate_facts`). If no strengths survive,
   they're generated from fully met requirements.
 - **Tailored bullets** must quote evidence from an experience, project or
