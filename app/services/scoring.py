@@ -17,6 +17,7 @@ Then:
 import re
 from dataclasses import dataclass, field
 
+from app.languages import TWO_YEAR_WORDS, YEARS_CLAIM_RE
 from app.services import skills
 from app.services.grounding import evidence_supported, normalize
 from app.services.requirements import Requirement
@@ -449,7 +450,10 @@ def mentions_not_only_negated(text: str, lines: list[Line]) -> bool:
     return True
 
 
-_YEARS_CLAIM_RE = re.compile(r"(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
+# A number of years in any output language ("5 years", "5 años", "5 שנות"),
+# plus words that mean two years ("שנתיים"); see app.languages.
+_YEARS_CLAIM_RE = YEARS_CLAIM_RE
+_TWO_YEARS_RE = re.compile(r"(?<!\w)(?:" + "|".join(TWO_YEAR_WORDS) + r")(?!\w)") if TWO_YEAR_WORDS else None
 YEARS_CLAIM_TOLERANCE = 0.5  # rounding: "5 years" for 4.6 computed years is fine
 
 
@@ -460,6 +464,8 @@ def years_claim_consistent(text: str, results: list[RequirementResult], overall_
     when the scorer found 0.0 years of backend Python). Keeps model-written
     strengths from contradicting the deterministic score and gaps."""
     claims = [float(m.group(1)) for m in _YEARS_CLAIM_RE.finditer(text)]
+    if _TWO_YEARS_RE is not None and _TWO_YEARS_RE.search(text):
+        claims.append(2.0)
     if not claims:
         return True
     claimed = max(claims)

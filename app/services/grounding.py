@@ -23,6 +23,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
+from app import languages
 from app.services import skills
 from app.schemas import (
     LLMResumeAnalysis,
@@ -46,6 +47,11 @@ _TERM_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9]*(?:[./][A-Za-z0-9]+)
 # Standalone numbers only: digits inside a term ("S3", "p95") are part of
 # that term and are checked by the term check instead.
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9])\d+(?:[.,]\d+)*")
+# Latin letters with diacritics (á, ñ, ü, ...). A match next to one is a
+# fragment of a longer word ("Dise" in "Diseñé"), not a term.
+_LATIN_EXTENDED_RE = re.compile(r"[À-ɏ]")
+# A letter from a non-Latin script (Hebrew, Arabic, Cyrillic, ...).
+_NON_LATIN_LETTER_RE = re.compile(r"[^\W\d_A-Za-zÀ-ɏ]")
 _SENTENCE_BREAK_RE = re.compile(r"[.!?:;]\s*$")
 _EVIDENCE_SPLIT_RE = re.compile(r"\.\.\.|…")
 _EDGE_PUNCTUATION = " \t\"'`-*•.,;:()[]"
@@ -116,6 +122,10 @@ def _looks_technical(token: str, sentence_initial: bool) -> bool:
 def _is_title_line(line: str) -> bool:
     """Headings like "Senior Backend Engineer - Cloud Platform", where every
     word is capitalized and capitalization says nothing about technology."""
+    # In text written in another script (Hebrew), the only Latin words are
+    # names, so they are all capitalized; that is not a heading.
+    if _NON_LATIN_LETTER_RE.search(line):
+        return False
     words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9]*", line)]
     return len(words) >= 2 and all(w[0].isupper() for w in words)
 
@@ -127,6 +137,10 @@ def _iter_terms(text: str):
     for line in text.split("\n"):
         title_line = _is_title_line(line)
         for match in _TERM_RE.finditer(line):
+            before = line[match.start() - 1 : match.start()]
+            after = line[match.end() : match.end() + 1]
+            if _LATIN_EXTENDED_RE.match(before) or _LATIN_EXTENDED_RE.match(after):
+                continue
             preceding = line[: match.start()].strip(_LIST_MARKERS)
             sentence_initial = (
                 title_line or not preceding.strip() or bool(_SENTENCE_BREAK_RE.search(preceding))
@@ -141,15 +155,23 @@ def technical_terms(text: str) -> set[str]:
 
 
 def unsupported_terms(
-    claim: str, resume_norm: str, known_terms: frozenset[str] | set[str] = frozenset()
+    claim: str,
+    resume_norm: str,
+    known_terms: frozenset[str] | set[str] = frozenset(),
+    plain_words: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Technical-looking terms in the claim that the resume doesn't contain.
 
     known_terms (e.g. the job description's technologies) are checked even as
     a sentence's first word, where capitalization alone proves nothing - this
-    catches "Terraform expertise" when Terraform is a JD requirement."""
+    catches "Terraform expertise" when Terraform is a JD requirement.
+
+    plain_words are ordinary abbreviations of the output language that only
+    look technical (Spanish "IA"); see app.languages."""
     unsupported = []
     for token, sentence_initial in _iter_terms(claim):
+        if token.lower() in plain_words:
+            continue
         if not (_looks_technical(token, sentence_initial) or token.lower() in known_terms):
             continue
         if not _term_in_text(token.lower(), resume_norm):
@@ -165,9 +187,12 @@ def unsupported_numbers(claim: str, resume_norm: str) -> list[str]:
 
 
 def claim_supported(
-    claim: str, resume_norm: str, known_terms: frozenset[str] | set[str] = frozenset()
+    claim: str,
+    resume_norm: str,
+    known_terms: frozenset[str] | set[str] = frozenset(),
+    plain_words: frozenset[str] = frozenset(),
 ) -> bool:
-    return not unsupported_terms(claim, resume_norm, known_terms) and not unsupported_numbers(
+    return not unsupported_terms(claim, resume_norm, known_terms, plain_words) and not unsupported_numbers(
         claim, resume_norm
     )
 
@@ -198,11 +223,16 @@ class GroundingReport:
 
 
 def ground_analysis(
-    analysis: LLMResumeAnalysis, resume_text: str, job_description: str
+    analysis: LLMResumeAnalysis, resume_text: str, job_description: str, output_language: str = "en"
 ) -> tuple[ResumeAnalysisResult, GroundingReport]:
     """Removes model claims that can't be verified against the inputs and
     returns the public result. Gaps, suggestions and interview questions are
-    allowed to mention skills the resume lacks, so they aren't filtered."""
+    allowed to mention skills the resume lacks, so they aren't filtered.
+
+    The checks work the same in every output language: evidence must be
+    verbatim, numbers must appear in the resume, and Latin-script technical
+    terms (technology names stay untranslated) must too."""
+    plain_words = languages.get(output_language).plain_abbreviations
     resume_norm = normalize(resume_text)
     jd_norm = normalize(job_description)
     jd_terms = technical_terms(job_description)
@@ -220,7 +250,7 @@ def ground_analysis(
         elif unsupported_numbers(bullet, resume_norm):
             report.removed_bullets += 1
             report.note("bullet_number_not_in_resume")
-        elif unsupported_terms(bullet, resume_norm, jd_terms):
+        elif unsupported_terms(bullet, resume_norm, jd_terms, plain_words):
             report.removed_bullets += 1
             report.note("bullet_term_not_in_resume")
         else:
@@ -228,7 +258,7 @@ def ground_analysis(
 
     kept_strengths = []
     for strength in analysis.strengths:
-        if claim_supported(strength, resume_norm, jd_terms):
+        if claim_supported(strength, resume_norm, jd_terms, plain_words):
             kept_strengths.append(strength)
         else:
             report.removed_strengths += 1

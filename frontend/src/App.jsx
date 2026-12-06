@@ -57,7 +57,9 @@ export default function App() {
     setError(null);
 
     try {
-      const data = await analyzeResumeUpload(file, jobDescription);
+      // The analysis is written in the interface language chosen now; a
+      // later switch keeps it as it is (see ScoreOverview's content note).
+      const data = await analyzeResumeUpload(file, jobDescription, lang);
       setResult(data);
       setStatus("success");
     } catch (caught) {

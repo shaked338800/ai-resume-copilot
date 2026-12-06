@@ -205,6 +205,7 @@ export default function ResultsPanel({ result }) {
         summary={result.summary}
         breakdown={result.score_breakdown}
         injectionSuspected={result.prompt_injection_suspected}
+        contentLanguage={result.content_language ?? "en"}
         action={<DownloadReportButton result={result} />}
       />
 

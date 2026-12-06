@@ -74,9 +74,15 @@ class TokenPacer:
 DEFAULT_REFERENCE_DATE = dt.date(2026, 11, 25)
 
 
-def real_analyze(case: Case, recorder: UsageRecorder, reference_date: dt.date = DEFAULT_REFERENCE_DATE) -> dict:
+def real_analyze(
+    case: Case,
+    recorder: UsageRecorder,
+    reference_date: dt.date = DEFAULT_REFERENCE_DATE,
+    output_language: str = "en",
+) -> dict:
     """Runs the production pipeline with LiteLLM calls instrumented, using a
-    fixed reference date so experience calculations are reproducible."""
+    fixed reference date so experience calculations are reproducible.
+    output_language is passed through exactly as the API does."""
     import litellm
 
     from app.services import ai_service
@@ -97,15 +103,17 @@ def real_analyze(case: Case, recorder: UsageRecorder, reference_date: dt.date = 
         recorder.embedding_calls += 1
         return original_embedding(**kwargs)
 
-    def ground(analysis, resume_text, job_description):
-        result, report = original_ground(analysis, resume_text, job_description)
+    def ground(*args, **kwargs):
+        result, report = original_ground(*args, **kwargs)
         recorder.grounding_reasons = dict(report.reasons)
         return result, report
 
     litellm.completion, litellm.embedding = completion, embedding
     ai_service.ground_analysis = ground
     try:
-        result = ai_service.analyze_resume(case.resume, case.job_description, reference_date=reference_date)
+        result = ai_service.analyze_resume(
+            case.resume, case.job_description, reference_date=reference_date, output_language=output_language
+        )
     finally:
         litellm.completion, litellm.embedding = original_completion, original_embedding
         ai_service.ground_analysis = original_ground

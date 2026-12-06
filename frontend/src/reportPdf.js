@@ -25,7 +25,7 @@ import {
   stripListMarker,
   supportingQuote,
 } from "./analysis.js";
-import { CATALOGS, createTranslator } from "./i18n/core.js";
+import { CATALOGS, createTranslator, isSupported } from "./i18n/core.js";
 
 // A light, print-friendly palette, independent of the site's dark theme.
 const INK = "#1b1e27";
@@ -456,6 +456,14 @@ function drawScore(w, result) {
   w.y = top + height + 16;
   if (result.summary) {
     w.block([{ text: result.summary, size: 11, color: SECONDARY, lineHeight: 1.5 }], { gapAfter: 4 });
+  }
+
+  // Labels follow the interface language; the analysis keeps its own.
+  const contentLanguage = isSupported(result.content_language) ? result.content_language : "en";
+  if (contentLanguage !== w.i18n.lang) {
+    w.block([{ text: w.t(`report.contentNote.${contentLanguage}`), size: 9.5, style: "italic", color: MUTED }], {
+      gapAfter: 4,
+    });
   }
 
   if (result.prompt_injection_suspected) {

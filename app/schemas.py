@@ -1,7 +1,9 @@
 """Pydantic request/response models for the /analyze endpoint."""
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, Field
+from pydantic import BaseModel, BeforeValidator, Field, field_validator
+
+from app import languages
 
 # Bounds untrusted request text (abuse/cost control) and untrusted LLM output
 # (a hallucinating or prompt-injected model shouldn't be able to balloon the
@@ -19,6 +21,16 @@ _ShortItem = Annotated[str, Field(max_length=200)]
 class ResumeAnalysisRequest(BaseModel):
     resume_text: str = Field(..., min_length=1, max_length=MAX_RESUME_TEXT_LENGTH)
     job_description: str = Field(..., min_length=1, max_length=MAX_JOB_DESCRIPTION_LENGTH)
+    # Language of the model-written analysis text (see app.languages).
+    # Optional; omitted means English, exactly as before.
+    output_language: str = Field(default=languages.DEFAULT_OUTPUT_LANGUAGE, max_length=10)
+
+    @field_validator("output_language")
+    @classmethod
+    def _supported_language(cls, value: str) -> str:
+        if not languages.is_supported(value):
+            raise ValueError(f"must be one of: {', '.join(languages.supported_codes())}")
+        return value
 
 
 class ResumeAnalysisResponse(BaseModel):
@@ -70,6 +82,11 @@ class ResumeAnalysisResult(ResumeAnalysisResponse):
     # rather than English sentences, so clients can present them in any
     # language. `gaps` keeps its English wording for existing clients.
     gap_details: list["GapDetail"] = Field(default_factory=list, max_length=MAX_RESPONSE_LIST_ITEMS)
+    # Language of the model-written text (summary, strengths, notes,
+    # suggestions, interview questions). Quotes, keywords and requirement
+    # text are as written in the inputs; rewritten bullets follow the
+    # resume's language; `gaps` and `note` stay English.
+    content_language: str = languages.DEFAULT_OUTPUT_LANGUAGE
 
 
 class ComponentLists(BaseModel):

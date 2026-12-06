@@ -35,7 +35,7 @@ def _make_rate_limit_error(message: str = GROQ_TPM_MESSAGE):
 
 
 def test_analyze_returns_clean_429_on_rate_limit(monkeypatch):
-    def raise_rate_limit(resume_text, job_description):
+    def raise_rate_limit(resume_text, job_description, **kwargs):
         raise _make_rate_limit_error()
 
     monkeypatch.setattr(main_module, "analyze_resume", raise_rate_limit)
@@ -52,7 +52,7 @@ def test_analyze_returns_clean_429_on_rate_limit(monkeypatch):
 
 
 def test_analyze_upload_returns_clean_429_on_rate_limit(monkeypatch):
-    def raise_rate_limit(resume_text, job_description):
+    def raise_rate_limit(resume_text, job_description, **kwargs):
         raise _make_rate_limit_error()
 
     monkeypatch.setattr(main_module, "analyze_resume", raise_rate_limit)
@@ -71,7 +71,7 @@ def test_analyze_upload_returns_clean_429_on_rate_limit(monkeypatch):
 
 
 def test_analyze_returns_daily_quota_message_for_daily_limit(monkeypatch):
-    def raise_daily_limit(resume_text, job_description):
+    def raise_daily_limit(resume_text, job_description, **kwargs):
         raise _make_rate_limit_error(GROQ_TPD_MESSAGE)
 
     monkeypatch.setattr(main_module, "analyze_resume", raise_daily_limit)
@@ -91,7 +91,7 @@ def test_analyze_returns_daily_quota_message_for_daily_limit(monkeypatch):
 
 
 def test_rate_limit_without_retry_hint_has_no_retry_after_header(monkeypatch):
-    def raise_unknown_limit(resume_text, job_description):
+    def raise_unknown_limit(resume_text, job_description, **kwargs):
         raise _make_rate_limit_error("Too many requests")
 
     monkeypatch.setattr(main_module, "analyze_resume", raise_unknown_limit)
@@ -130,7 +130,7 @@ def _groq_model_not_found_error():
 
 @pytest.mark.parametrize("make_error", [_groq_invalid_key_error, _groq_model_not_found_error])
 def test_provider_config_error_returns_generic_503(monkeypatch, make_error):
-    def raise_config_error(resume_text, job_description):
+    def raise_config_error(resume_text, job_description, **kwargs):
         raise make_error()
 
     monkeypatch.setattr(main_module, "analyze_resume", raise_config_error)
@@ -149,7 +149,7 @@ def test_provider_config_error_returns_generic_503(monkeypatch, make_error):
 
 
 def test_provider_config_error_logs_actionable_diagnostic(monkeypatch, caplog):
-    def raise_config_error(resume_text, job_description):
+    def raise_config_error(resume_text, job_description, **kwargs):
         raise _groq_invalid_key_error()
 
     monkeypatch.setattr(main_module, "analyze_resume", raise_config_error)
@@ -170,7 +170,7 @@ def test_provider_config_error_logs_actionable_diagnostic(monkeypatch, caplog):
 
 
 def test_analyze_returns_sanitized_500_for_other_errors(monkeypatch):
-    def raise_other_error(resume_text, job_description):
+    def raise_other_error(resume_text, job_description, **kwargs):
         raise RuntimeError("something else broke")
 
     monkeypatch.setattr(main_module, "analyze_resume", raise_other_error)
@@ -191,7 +191,7 @@ def test_analyze_500_never_leaks_configured_secrets(monkeypatch):
     """Even if an internal exception happened to embed a secret value (e.g. a
     provider error echoing request details), it must never reach the client."""
 
-    def raise_error_containing_secret(resume_text, job_description):
+    def raise_error_containing_secret(resume_text, job_description, **kwargs):
         raise RuntimeError(f"upstream call failed with key {config.GROQ_API_KEY or 'gsk_fakekeyfortest12345'}")
 
     monkeypatch.setattr(main_module, "analyze_resume", raise_error_containing_secret)
@@ -284,7 +284,7 @@ def test_error_responses_still_carry_cors_header_for_allowed_origin():
 
 
 def test_unhandled_exception_still_gets_cors_header(monkeypatch):
-    def raise_other_error(resume_text, job_description):
+    def raise_other_error(resume_text, job_description, **kwargs):
         raise RuntimeError("something else broke")
 
     monkeypatch.setattr(main_module, "analyze_resume", raise_other_error)
@@ -300,7 +300,7 @@ def test_unhandled_exception_still_gets_cors_header(monkeypatch):
 
 
 def test_rate_limit_blocks_excessive_requests_from_same_client(monkeypatch):
-    def fake_analyze(resume_text, job_description):
+    def fake_analyze(resume_text, job_description, **kwargs):
         return main_module.ResumeAnalysisResponse(
             match_score=50,
             summary="ok",
@@ -348,7 +348,7 @@ def test_upload_rejects_extracted_text_over_resume_limit(monkeypatch):
     monkeypatch.setattr(
         main_module, "extract_text_from_pdf", lambda data: "x" * (main_module.MAX_RESUME_TEXT_LENGTH + 1)
     )
-    monkeypatch.setattr(main_module, "analyze_resume", lambda *a: called.append(a))
+    monkeypatch.setattr(main_module, "analyze_resume", lambda *a, **kw: called.append(a))
 
     response = client.post(
         "/analyze/upload",
@@ -366,7 +366,7 @@ def test_upload_accepts_extracted_text_at_resume_limit(monkeypatch):
     monkeypatch.setattr(
         main_module, "extract_text_from_pdf", lambda data: "x" * main_module.MAX_RESUME_TEXT_LENGTH
     )
-    monkeypatch.setattr(main_module, "analyze_resume", lambda *a: _fake_result())
+    monkeypatch.setattr(main_module, "analyze_resume", lambda *a, **kw: _fake_result())
 
     response = client.post(
         "/analyze/upload",
@@ -389,7 +389,7 @@ def test_response_keeps_original_fields_and_adds_new_ones(monkeypatch):
     monkeypatch.setattr(
         main_module,
         "analyze_resume",
-        lambda *a: _fake_result(
+        lambda *a, **kw: _fake_result(
             tailored_bullet_points=["Built FastAPI services."],
             tailored_bullet_details=[
                 {"bullet": "Built FastAPI services.", "evidence": "Built FastAPI microservices"}

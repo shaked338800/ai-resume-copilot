@@ -265,7 +265,8 @@ not tuned to individual evaluation cases, and the held-out challenge set
   demonstrated (or a credential is present), and only if any years they claim
   fit the computed experience: no more than the whole dated career, and no
   more than the scoped years of a years requirement whose scope they name
-  (0.5-year rounding tolerance). The model is also given those scoped years
+  (0.5-year rounding tolerance). Years are recognized in every output
+  language ("5 years", "5 años", "5 o más años", "5 שנות", "שנתיים" = 2). The model is also given those scoped years
   (`scoped_experience_years` in `candidate_facts`). If no strengths survive,
   they're generated from fully met requirements.
 - **Tailored bullets** must quote evidence from an experience, project or

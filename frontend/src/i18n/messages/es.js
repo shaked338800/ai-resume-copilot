@@ -72,7 +72,7 @@ const es = {
     privacyNote:
       "El texto de tu currículum se envía a proveedores de IA para este análisis. Esta aplicación no lo guarda.",
     languageNote:
-      "Por ahora, el análisis funciona mejor con currículums y descripciones de puestos redactados en inglés.",
+      "El análisis se redactará en español. Por ahora, la puntuación es más precisa con currículums y descripciones de puestos redactados en inglés.",
     submit: "Analizar compatibilidad",
     submitting: "Analizando...",
     errors: {
@@ -160,8 +160,11 @@ const es = {
   },
 
   results: {
-    contentNote:
-      "El texto del análisis está en inglés. Las citas de tu currículum y de la descripción del puesto se muestran tal como están escritas.",
+    contentNote: {
+      en: "Este análisis se redactó en inglés. Para obtenerlo en español, vuelve a analizar con el español seleccionado. Las citas de tu currículum y de la descripción del puesto se muestran tal como están escritas.",
+      he: "Este análisis se redactó en hebreo. Para obtenerlo en español, vuelve a analizar con el español seleccionado. Las citas de tu currículum y de la descripción del puesto se muestran tal como están escritas.",
+      es: "Este análisis se redactó en español. Para obtenerlo en otro idioma, selecciónalo y vuelve a analizar. Las citas de tu currículum y de la descripción del puesto se muestran tal como están escritas.",
+    },
     injectionNotice:
       "Parte del texto parecía contener instrucciones dirigidas a un revisor de IA, así que se excluyó del análisis. Si era contenido normal del currículum, es posible que la puntuación no lo refleje.",
     tabsLabel: "Detalles del análisis",
@@ -220,6 +223,11 @@ const es = {
     aboutTitle: "Sobre este informe",
     footer: "AI Resume Copilot · Informe de compatibilidad del currículum",
     page: "Página {page} de {pages}",
+    contentNote: {
+      en: "El texto del análisis de este informe está en inglés; las citas se muestran tal como están escritas.",
+      he: "El texto del análisis de este informe está en hebreo; las citas se muestran tal como están escritas.",
+      es: "El texto del análisis de este informe está en español; las citas se muestran tal como están escritas.",
+    },
   },
 };
 

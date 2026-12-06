@@ -166,8 +166,13 @@ const en = {
   },
 
   results: {
-    contentNote:
-      "The analysis text below is in English. Quotes from your resume and the job description are shown exactly as written.",
+    // Shown when the analysis was written in another language than the one
+    // now selected. Keyed by the analysis's language.
+    contentNote: {
+      en: "This analysis was written in English. To get it in another language, select that language and analyze again. Quotes from your resume and the job description are shown exactly as written.",
+      he: "This analysis was written in Hebrew. To get it in English, analyze again with English selected. Quotes from your resume and the job description are shown exactly as written.",
+      es: "This analysis was written in Spanish. To get it in English, analyze again with English selected. Quotes from your resume and the job description are shown exactly as written.",
+    },
     injectionNotice:
       "Some text looked like instructions aimed at an AI reviewer, so it was left out of the analysis. If it was ordinary resume content, the score may not reflect it.",
     tabsLabel: "Analysis details",
@@ -224,6 +229,11 @@ const en = {
     aboutTitle: "About this report",
     footer: "AI Resume Copilot · Resume match report",
     page: "Page {page} of {pages}",
+    contentNote: {
+      en: "The analysis text in this report is in English; quotes are shown exactly as written.",
+      he: "The analysis text in this report is in Hebrew; quotes are shown exactly as written.",
+      es: "The analysis text in this report is in Spanish; quotes are shown exactly as written.",
+    },
   },
 };
 

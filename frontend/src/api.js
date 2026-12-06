@@ -28,10 +28,13 @@ function extractErrorMessage(body) {
   return "";
 }
 
-export async function analyzeResumeUpload(file, jobDescription) {
+// outputLanguage: the language the analysis text is written in (en, he, es).
+// The API treats a missing value as English.
+export async function analyzeResumeUpload(file, jobDescription, outputLanguage) {
   const formData = new FormData();
   formData.append("resume_pdf", file);
   formData.append("job_description", jobDescription);
+  if (outputLanguage) formData.append("output_language", outputLanguage);
 
   let response;
   try {

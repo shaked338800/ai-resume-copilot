@@ -1760,6 +1760,12 @@ textarea {
   text-align: right;
 }
 
+/* The reverse: a summary written in Hebrew, shown after switching to a
+   left-to-right interface, still lines up under its heading. */
+[dir="ltr"] .overview-summary {
+  text-align: left;
+}
+
 :lang(he) .char-count {
   font-family: var(--sans);
 }

@@ -18,6 +18,7 @@ from functools import lru_cache
 from itertools import combinations
 from pathlib import Path
 
+from app import languages
 from evals.dataset import Case
 
 # Jobs outside the question bank's software domains: retrieval must return
@@ -221,6 +222,48 @@ def credited_without_quote(case: Case, output: dict) -> list[str]:
     return missing
 
 
+def text_language(text: str) -> str | None:
+    """Rough language of a piece of prose ("he", "es", "en"), or None when it
+    can't tell (e.g. a bare technology name). The same heuristic the server
+    uses to name the resume's language in the prompt."""
+    return languages.detect_language(text)
+
+
+def language_checks(case: Case, output: dict) -> dict:
+    """Is the model-written prose in the requested language, are rewritten
+    bullets in the resume's language, and are keywords copied verbatim?"""
+    expected = output.get("content_language") or "en"
+    prose = (
+        [output.get("summary", "")]
+        + list(output.get("strengths", []))
+        + list(output.get("resume_improvement_suggestions", []))
+        + list(output.get("interview_questions", []))
+        + [
+            r.get("model_note", "")
+            for r in (output.get("score_breakdown") or {}).get("requirements", [])
+            if r.get("note_code") in ("model", "model_unverified")
+        ]
+    )
+    detected = [text_language(t) for t in prose if t]
+    judged = [d for d in detected if d]
+    resume_language = text_language(case.resume)
+    bullets = [text_language(b) for b in output.get("tailored_bullet_points", [])]
+    bullets_judged = [b for b in bullets if b]
+    jd_n = norm(case.job_description)
+    keywords = output.get("recommended_keywords", [])
+    return {
+        "content_language": expected,
+        "prose_items": len(judged),
+        "prose_in_language": sum(d == expected for d in judged),
+        "prose_other_language": [t[:80] for t, d in zip([t for t in prose if t], detected) if d and d != expected],
+        "resume_language": resume_language,
+        "bullets_judged": len(bullets_judged),
+        "bullets_in_resume_language": sum(b == resume_language for b in bullets_judged),
+        "keywords_verbatim": sum(1 for k in keywords if norm(k) in jd_n),
+        "keywords_total": len(keywords),
+    }
+
+
 def evaluate_output(case: Case, output: dict) -> dict:
     """All per-result checks for one successful analysis."""
     verbatim, total_evidence = evidence_verbatim(case, output)
@@ -243,6 +286,7 @@ def evaluate_output(case: Case, output: dict) -> dict:
         "self_referential_questions": [q for q in output.get("interview_questions", []) if SELF_REFERENCE_RE.search(q)],
         "retrieved_questions": sum(1 for d in output.get("interview_question_details", []) if d.get("source") == "retrieved"),
         "non_software_role": case.job_id in NON_SOFTWARE_JOBS,
+        "language": language_checks(case, output),
     }
 
 

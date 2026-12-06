@@ -15,6 +15,7 @@ import json
 import sys
 from pathlib import Path
 
+from app import languages
 from evals.dataset import DATASETS, load_dataset
 from evals.report import compare_runs, render_summary
 
@@ -59,6 +60,7 @@ def cmd_run(args) -> int:
         "max_rate_limit_retries": args.max_rate_limit_retries,
         "dataset": args.dataset,
         "reference_date": reference_date.isoformat(),
+        "output_language": args.output_language,
     }
     print(
         f"Running {len(cases)} case(s) x {args.repetitions} repetition(s) "
@@ -68,7 +70,7 @@ def cmd_run(args) -> int:
     attempts, aborted = run_cases(
         cases,
         repetitions=args.repetitions,
-        analyze=functools.partial(real_analyze, reference_date=reference_date),
+        analyze=functools.partial(real_analyze, reference_date=reference_date, output_language=args.output_language),
         pacer=pacer,
         max_rate_limit_retries=args.max_rate_limit_retries,
     )
@@ -172,6 +174,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--category", help="only cases in this category")
     run.add_argument("--repetitions", type=int, default=1, help="runs per case (default 1)")
     run.add_argument("--label", help="short name included in result file names")
+    run.add_argument(
+        "--output-language",
+        choices=languages.supported_codes(),
+        default=languages.DEFAULT_OUTPUT_LANGUAGE,
+        help="language of the model-written analysis text (default en)",
+    )
     run.add_argument("--tpm-budget", type=int, default=7500, help="tokens/minute to stay under (default 7500)")
     run.add_argument(
         "--estimated-tokens", type=int, default=6500, help="expected tokens per analysis (default 6500)"

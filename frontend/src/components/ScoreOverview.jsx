@@ -1,6 +1,7 @@
 import { AlertIcon, ChevronIcon, QuoteIcon } from "./Icons";
 import ScoreRing from "./ScoreRing";
 import { useI18n } from "../i18n/context";
+import { isSupported } from "../i18n/core";
 import {
   bandFor,
   bandLabel,
@@ -89,7 +90,12 @@ function CoverageGroup({ title, requirements }) {
   );
 }
 
-export default function ScoreOverview({ score, summary, breakdown, injectionSuspected, action }) {
+// Older API versions don't report a content language; their analyses are English.
+function contentNote(contentLanguage, t) {
+  return t(`results.contentNote.${isSupported(contentLanguage) ? contentLanguage : "en"}`);
+}
+
+export default function ScoreOverview({ score, summary, breakdown, injectionSuspected, contentLanguage = "en", action }) {
   const { t, lang } = useI18n();
   const clamped = clampScore(score);
   const band = bandFor(clamped);
@@ -118,7 +124,9 @@ export default function ScoreOverview({ score, summary, breakdown, injectionSusp
 
       {/* Until analysis output is localized, say so instead of leaving
           English results unexplained in another interface language. */}
-      {lang !== "en" && <p className="content-note">{t("results.contentNote")}</p>}
+      {/* The analysis keeps the language it was written in; after a language
+          switch, say which one (results are never re-generated silently). */}
+      {contentLanguage !== lang && <p className="content-note">{contentNote(contentLanguage, t)}</p>}
 
       {required.length > 0 && (
         <div className="coverage">
