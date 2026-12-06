@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { CloseIcon, FileIcon, UploadIcon } from "./Icons";
+import { ArrowRightIcon, CloseIcon, FileIcon, UploadIcon } from "./Icons";
 
 // Mirrors the backend limit on job descriptions (MAX_JOB_DESCRIPTION_LENGTH).
 const MAX_JOB_DESCRIPTION = 10000;
@@ -68,6 +68,7 @@ export default function UploadForm({ onSubmit, loading }) {
       <div className="upload-grid">
         <div className="field">
           <span className="field-label" id="resume-label">
+            <span className="step" aria-hidden="true">1</span>
             Your resume
           </span>
           {file ? (
@@ -131,6 +132,7 @@ export default function UploadForm({ onSubmit, loading }) {
 
         <div className="field">
           <label className="field-label" htmlFor="job-description">
+            <span className="step" aria-hidden="true">2</span>
             Job description
           </label>
           <textarea
@@ -158,7 +160,8 @@ export default function UploadForm({ onSubmit, loading }) {
           </p>
         )}
         <button type="submit" className="primary-button" disabled={loading || overLimit}>
-          {loading ? "Analyzing..." : "Analyze match"}
+          <span>{loading ? "Analyzing..." : "Analyze match"}</span>
+          {!loading && <ArrowRightIcon size={17} />}
         </button>
       </div>
     </form>
