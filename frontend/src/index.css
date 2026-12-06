@@ -35,7 +35,9 @@
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  --sans: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Heebo supplies Hebrew letters only (Schibsted Grotesk has none); Latin
+     text keeps Schibsted Grotesk in every language. */
+  --sans: "Schibsted Grotesk", "Heebo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
   color-scheme: dark;

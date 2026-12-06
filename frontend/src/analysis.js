@@ -1,22 +1,14 @@
 // Presentation helpers shared by the results view and the PDF report, so both
 // describe an analysis the same way. Nothing here changes the API data.
-
-export const DISCLAIMER =
-  "Scores reflect what your resume shows, not your real-world ability. Review every suggestion before using it.";
-
-// Removed text is excluded from scoring, so if it was legitimate the score
-// can be lower than it should be - the notice says so rather than claiming
-// the removal had no effect.
-export const INJECTION_NOTICE =
-  "Some text looked like instructions aimed at an AI reviewer, so it was left out of the analysis. " +
-  "If it was ordinary resume content, the score may not reflect it.";
+// Interface text comes from the translation catalogs (src/i18n): helpers that
+// produce words take the translator `t`.
 
 // Score bands are presentation only; the score itself comes from the API.
 const BANDS = [
-  { max: 39, label: "Weak match", tone: "missing" },
-  { max: 59, label: "Partial match", tone: "partial" },
-  { max: 79, label: "Good match", tone: "accent" },
-  { max: 100, label: "Strong match", tone: "met" },
+  { max: 39, key: "weak", tone: "missing" },
+  { max: 59, key: "partial", tone: "partial" },
+  { max: 79, key: "good", tone: "accent" },
+  { max: 100, key: "strong", tone: "met" },
 ];
 
 export function clampScore(score) {
@@ -33,7 +25,13 @@ export function stateOf(requirement) {
   return "missing";
 }
 
-export const STATE_LABEL = { met: "Met", partial: "Partly met", missing: "Missing" };
+export function bandLabel(band, t) {
+  return t(`score.bands.${band.key}`);
+}
+
+export function stateLabel(state, t) {
+  return t(`states.${state}`);
+}
 
 export function countStates(requirements) {
   return requirements.reduce(
@@ -42,11 +40,24 @@ export function countStates(requirements) {
   );
 }
 
-export function coverageSentence(counts, total) {
-  const parts = [`${counts.met} of ${total} met`];
-  if (counts.partial) parts.push(`${counts.partial} partly met`);
-  if (counts.missing) parts.push(`${counts.missing} missing`);
-  return parts.join(", ");
+// "2 of 5 met, 1 partly met, 2 missing"
+export function coverageSentence(counts, total, t) {
+  const parts = [t("coverage.met", { count: counts.met, total })];
+  if (counts.partial) parts.push(t("coverage.partial", { count: counts.partial }));
+  if (counts.missing) parts.push(t("coverage.missing", { count: counts.missing }));
+  return parts.join(t("coverage.separator"));
+}
+
+// Text direction of analysis content, from its first letter (Unicode bidi
+// rule P2): Hebrew or Arabic -> "rtl", anything else -> "ltr". Rows built
+// around one piece of content (a requirement, a gap, a bullet, a question)
+// take its direction, so their marker or pill sits at the start of the text
+// in either interface language - the same rule the PDF report uses.
+const STRONG_CHAR = /[A-Za-zÀ-ɏͰ-ӿ]|[֐-ࣿיִ-﷿ﹰ-ﻼ]/u;
+const RTL_CHAR = /[֐-ࣿיִ-﷿ﹰ-ﻼ]/u;
+export function contentDir(text) {
+  const match = String(text ?? "").match(STRONG_CHAR);
+  return match && RTL_CHAR.test(match[0]) ? "rtl" : "ltr";
 }
 
 // Strips a leading list marker that quotes copied from the resume often carry.
@@ -81,8 +92,8 @@ export function questionsOf(result) {
     : (result.interview_questions ?? []).map((question) => ({ question, source: null }));
 }
 
-export function questionSourceLabel(source) {
-  if (source === "retrieved") return "From our question bank";
-  if (source === "generated") return "Written for this role";
+export function questionSourceLabel(source, t) {
+  if (source === "retrieved") return t("results.sourceRetrieved");
+  if (source === "generated") return t("results.sourceGenerated");
   return "";
 }

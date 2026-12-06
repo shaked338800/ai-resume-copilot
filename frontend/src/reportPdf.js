@@ -2,12 +2,16 @@
 // anywhere: the analysis already on screen is laid out with jsPDF and saved.
 // This module (and jsPDF with it) is loaded on demand, only when the user asks
 // for a report, so it doesn't add to the page's initial download.
+//
+// Headings and labels follow the interface language (`i18n`, from the
+// translation catalogs); a Hebrew report mirrors its page furniture (header,
+// score panel, group titles, coverage bars, footer) to read right to left.
+// The analysis content - summary, requirements, quotes, bullets, questions -
+// is reproduced exactly as it is, each paragraph in its own text direction.
 import { jsPDF } from "jspdf";
 import {
-  DISCLAIMER,
-  INJECTION_NOTICE,
-  STATE_LABEL,
   bandFor,
+  bandLabel,
   bulletsOf,
   clampScore,
   countStates,
@@ -15,10 +19,12 @@ import {
   questionSourceLabel,
   questionsOf,
   splitGap,
+  stateLabel,
   stateOf,
   stripListMarker,
   supportingQuote,
 } from "./analysis.js";
+import { CATALOGS, createTranslator } from "./i18n/core.js";
 
 // A light, print-friendly palette, independent of the site's dark theme.
 const INK = "#1b1e27";
@@ -102,11 +108,13 @@ function textsOf(value, out = []) {
   return out;
 }
 
-// True when the built-in font can't show some text in the result faithfully,
-// i.e. the Unicode font is worth downloading. Characters with a plain
-// substitute (dashes, arrows) and drawable controls don't count.
-export function needsUnicodeFont(result) {
-  for (const text of textsOf(result)) {
+// True when the built-in font can't show some text faithfully, i.e. the
+// Unicode font is worth downloading. Pass the result and, for a translated
+// report, its catalog: Hebrew headings need the font even when the analysis
+// itself is in English. Characters with a plain substitute (dashes, arrows)
+// and drawable controls don't count.
+export function needsUnicodeFont(...values) {
+  for (const text of textsOf(values)) {
     for (const char of text) {
       const code = char.codePointAt(0);
       if (code < 0xa0 || winAnsiCovers(char) || REPLACEMENTS[char] || BIDI_CONTROL.test(char)) continue;
@@ -202,9 +210,13 @@ export function toVisualOrder(line, rtl) {
 }
 
 class Writer {
-  constructor(doc, family) {
+  constructor(doc, family, i18n) {
     this.doc = doc;
     this.family = family;
+    this.t = i18n.t;
+    this.i18n = i18n;
+    // Page direction: where fixed labels sit (start = right in Hebrew).
+    this.rtl = i18n.dir === "rtl";
     this.y = MARGIN_TOP;
     // Characters the active font can draw: the WinAnsi set for Helvetica, the
     // font's own character map for an embedded font.
@@ -240,6 +252,36 @@ class Writer {
       isInputRtl: false,
       isOutputRtl: false,
     });
+  }
+
+  // x of the page's start or end edge (inset by `offset`), mirrored for a
+  // right-to-left report.
+  startX(offset = 0) {
+    return this.rtl ? MARGIN_X + CONTENT_WIDTH - offset : MARGIN_X + offset;
+  }
+
+  endX(offset = 0) {
+    return this.rtl ? MARGIN_X + offset : MARGIN_X + CONTENT_WIDTH - offset;
+  }
+
+  get startAlign() {
+    return this.rtl ? "right" : "left";
+  }
+
+  get endAlign() {
+    return this.rtl ? "left" : "right";
+  }
+
+  // A one-line interface label (heading furniture, pill, footer). Goes
+  // through the same character mapping and bidi handling as content.
+  label(text, x, y, options = {}) {
+    const line = this.pdfText(text);
+    // Letter spacing would break up connected right-to-left text.
+    // A label containing Hebrew takes the page direction, so in a Hebrew
+    // report "AI Resume Copilot · דוח…" starts from the right.
+    const { charSpace, ...rest } = options;
+    if (hasRtl(line)) this.textLine(line, x, y, { rtl: this.rtl || isRtl(line), ...rest });
+    else this.textLine(line, x, y, { charSpace, ...rest });
   }
 
   get bottom() {
@@ -351,8 +393,8 @@ class Writer {
   }
 }
 
-function formatDate(date) {
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+function formatDate(date, locale) {
+  return date.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
 }
 
 function isoDate(date) {
@@ -365,17 +407,16 @@ export function reportFileName(date = new Date()) {
 }
 
 function drawHeader(w, generatedAt) {
-  const { doc } = w;
+  const { t } = w;
   w.setFont(8.5, "bold", TONE.accent.ink);
-  doc.text("AI RESUME COPILOT", MARGIN_X, w.y, { baseline: "top", charSpace: 0.8 });
+  w.label(t("report.brand"), w.startX(), w.y, { align: w.startAlign, charSpace: 0.8 });
   w.setFont(9, "normal", MUTED);
-  doc.text(`Generated ${formatDate(generatedAt)}`, MARGIN_X + CONTENT_WIDTH, w.y, {
-    baseline: "top",
-    align: "right",
+  w.label(t("report.generated", { date: formatDate(generatedAt, w.i18n.dateLocale) }), w.endX(), w.y, {
+    align: w.endAlign,
   });
   w.y += 18;
   w.setFont(22, "bold", INK);
-  doc.text("Resume match report", MARGIN_X, w.y, { baseline: "top" });
+  w.label(t("report.title"), w.startX(), w.y, { align: w.startAlign });
   w.y += 40;
 }
 
@@ -389,21 +430,27 @@ function drawScore(w, result) {
   doc.setFillColor(PANEL);
   doc.roundedRect(MARGIN_X, top, CONTENT_WIDTH, height, 8, 8, "F");
 
+  // "68/100" reads left to right in every language; in a right-to-left
+  // report the figure moves to the right-hand side of the panel.
   w.setFont(42, "bold", INK);
   const scoreText = String(score);
-  doc.text(scoreText, MARGIN_X + 22, top + 17, { baseline: "top" });
   const scoreWidth = doc.getTextWidth(scoreText);
   w.setFont(13, "normal", MUTED);
-  doc.text("/100", MARGIN_X + 22 + scoreWidth + 4, top + 38, { baseline: "top" });
+  const scaleWidth = doc.getTextWidth("/100");
+  const scoreX = w.rtl ? w.startX(22) - scoreWidth - 4 - scaleWidth : w.startX(22);
+  w.setFont(42, "bold", INK);
+  doc.text(scoreText, scoreX, top + 17, { baseline: "top" });
+  w.setFont(13, "normal", MUTED);
+  doc.text("/100", scoreX + scoreWidth + 4, top + 38, { baseline: "top" });
 
-  const labelX = MARGIN_X + 150;
+  const dividerX = w.startX(128);
   doc.setDrawColor(LINE);
   doc.setLineWidth(0.8);
-  doc.line(labelX - 22, top + 18, labelX - 22, top + height - 18);
+  doc.line(dividerX, top + 18, dividerX, top + height - 18);
   w.setFont(9, "bold", MUTED);
-  doc.text("MATCH SCORE", labelX, top + 22, { baseline: "top", charSpace: 0.6 });
+  w.label(w.t("report.matchScore"), w.startX(150), top + 22, { align: w.startAlign, charSpace: 0.6 });
   w.setFont(17, "bold", TONE[band.tone].ink);
-  doc.text(band.label, labelX, top + 38, { baseline: "top" });
+  w.label(bandLabel(band, w.t), w.startX(150), top + 38, { align: w.startAlign });
 
   w.y = top + height + 16;
   if (result.summary) {
@@ -414,7 +461,7 @@ function drawScore(w, result) {
     w.block(
       [
         {
-          text: INJECTION_NOTICE,
+          text: w.t("results.injectionNotice"),
           size: 9.5,
           style: "italic",
           color: TONE.partial.ink,
@@ -431,51 +478,65 @@ function drawCoverageBar(w, requirements) {
   const total = requirements.reduce((sum, r) => sum + (r.weight || 1), 0);
   const gap = 2;
   const usable = CONTENT_WIDTH - gap * (requirements.length - 1);
-  let x = MARGIN_X;
+  // Segments run from the page's start edge, as on screen.
+  let x = w.rtl ? MARGIN_X + CONTENT_WIDTH : MARGIN_X;
   for (const r of requirements) {
     const width = Math.max(2, (usable * (r.weight || 1)) / total);
     doc.setFillColor(TONE[stateOf(r)].ink);
-    doc.roundedRect(x, w.y, width, 6, 2, 2, "F");
-    x += width + gap;
+    if (w.rtl) {
+      x -= width;
+      doc.roundedRect(x, w.y, width, 6, 2, 2, "F");
+      x -= gap;
+    } else {
+      doc.roundedRect(x, w.y, width, 6, 2, 2, "F");
+      x += width + gap;
+    }
   }
   w.y += 16;
 }
 
-const PILL_WIDTH = 62;
+// Status pills are at least 62pt wide (the English layout) and grow to fit
+// longer translated labels.
+const MIN_PILL_WIDTH = 62;
+const pillText = (w, state) => w.pdfText(stateLabel(state, w.t).toLocaleUpperCase(w.i18n.locale));
 
-function pill(w, state) {
+function pillWidth(w) {
+  w.setFont(7.5, "bold");
+  const widest = Math.max(...["met", "partial", "missing"].map((state) => w.doc.getTextWidth(pillText(w, state))));
+  return Math.max(MIN_PILL_WIDTH, Math.ceil(widest + 14));
+}
+
+function pill(w, state, width) {
   return {
-    width: PILL_WIDTH,
+    width,
     draw: (x, y, lineHeight) => {
       const { doc } = w;
       const height = 13;
       const top = y + (lineHeight - height) / 2;
       doc.setFillColor(TONE[state].soft);
-      doc.roundedRect(x, top, PILL_WIDTH, height, 6.5, 6.5, "F");
+      doc.roundedRect(x, top, width, height, 6.5, 6.5, "F");
       w.setFont(7.5, "bold", TONE[state].ink);
-      doc.text(STATE_LABEL[state].toUpperCase(), x + PILL_WIDTH / 2, top + height / 2, {
-        baseline: "middle",
-        align: "center",
-      });
+      w.textLine(pillText(w, state), x + width / 2, top + height / 2, { baseline: "middle", align: "center" });
     },
   };
 }
 
 function drawRequirementGroup(w, title, requirements) {
   const counts = countStates(requirements);
-  const sentence = coverageSentence(counts, requirements.length);
+  const sentence = coverageSentence(counts, requirements.length, w.t);
+  const width = pillWidth(w);
   w.ensure(16 + 16 + 40);
   w.setFont(11, "bold", INK);
-  w.doc.text(title, MARGIN_X, w.y, { baseline: "top" });
+  w.label(title, w.startX(), w.y, { align: w.startAlign });
   w.setFont(9.5, "normal", MUTED);
-  w.doc.text(w.pdfText(sentence), MARGIN_X + CONTENT_WIDTH, w.y + 1, { baseline: "top", align: "right" });
+  w.label(sentence, w.endX(), w.y + 1, { align: w.endAlign });
   w.y += 18;
   drawCoverageBar(w, requirements);
 
   for (const r of requirements) {
     const state = stateOf(r);
     const quote = supportingQuote(r);
-    const indent = PILL_WIDTH + 12;
+    const indent = width + 12;
     const parts = [{ text: r.text, size: 10.5, indent }];
     if (quote) {
       parts.push({ text: `“${quote}”`, size: 9.5, style: "italic", color: MUTED, indent, gapBefore: 2 });
@@ -484,7 +545,7 @@ function drawRequirementGroup(w, title, requirements) {
     if (r.note && (!quote || state === "partial")) {
       parts.push({ text: r.note, size: 9.5, color: MUTED, indent, gapBefore: 2 });
     }
-    w.block(parts, { marker: pill(w, state), gapAfter: 9 });
+    w.block(parts, { marker: pill(w, state, width), gapAfter: 9 });
   }
 }
 
@@ -494,13 +555,11 @@ function drawRequirements(w, breakdown) {
   const required = requirements.filter((r) => r.priority !== "optional");
   const optional = requirements.filter((r) => r.priority === "optional");
 
-  w.heading("Requirement breakdown", {
-    lede: "How each requirement in the job description is supported by your resume.",
-  });
-  if (required.length) drawRequirementGroup(w, "Required", required);
+  w.heading(w.t("report.breakdownTitle"), { lede: w.t("report.breakdownLede") });
+  if (required.length) drawRequirementGroup(w, w.t("coverage.required"), required);
   if (optional.length) {
     if (required.length) w.y += 8;
-    drawRequirementGroup(w, "Nice to have", optional);
+    drawRequirementGroup(w, w.t("coverage.optional"), optional);
   }
 }
 
@@ -514,13 +573,13 @@ function drawFit(w, result) {
   const strengths = result.strengths ?? [];
   const gaps = result.gaps ?? [];
 
-  w.heading("Strengths");
+  w.heading(w.t("results.strengths"));
   if (strengths.length) drawList(w, strengths, "met");
-  else w.note("No strengths could be confirmed from your resume for this role.");
+  else w.note(w.t("results.noStrengths"));
 
-  w.heading("Gaps to close");
+  w.heading(w.t("results.gaps"));
   if (!gaps.length) {
-    w.note("Your resume covers every requirement we found.");
+    w.note(w.t("results.noGaps"));
     return;
   }
   for (const gap of gaps) {
@@ -537,21 +596,19 @@ function drawEdits(w, result) {
   const keywords = result.recommended_keywords ?? [];
 
   if (suggestions.length) {
-    w.heading("Resume improvement suggestions");
+    w.heading(w.t("report.improvementTitle"));
     drawList(w, suggestions, "accent");
   }
 
-  w.heading("Rewritten resume bullets", {
-    lede: "Each one restates something already in your resume, worded for this job.",
-  });
+  w.heading(w.t("results.bulletsTitle"), { lede: w.t("results.bulletsLede") });
   if (!bullets.length) {
-    w.note("No bullets could be rewritten using only facts from your resume.");
+    w.note(w.t("results.noBullets"));
   } else {
     for (const b of bullets) {
       const parts = [{ text: stripListMarker(b.bullet), size: 10.5, indent: 14 }];
       if (b.evidence) {
         parts.push({
-          text: `Based on: ${stripListMarker(b.evidence)}`,
+          text: `${w.t("results.basedOn")} ${stripListMarker(b.evidence)}`,
           dirText: b.evidence,
           size: 9.5,
           style: "italic",
@@ -565,26 +622,21 @@ function drawEdits(w, result) {
   }
 
   if (keywords.length) {
-    w.heading("Keywords from the job description", {
-      lede: "Add these only where they truthfully describe your experience.",
-      keepWith: 20,
-    });
+    w.heading(w.t("results.keywordsTitle"), { lede: w.t("results.keywordsLede"), keepWith: 20 });
     w.block([{ text: keywords.join(" · "), size: 10.5, color: SECONDARY }]);
   }
 }
 
 function drawInterview(w, result) {
   const questions = questionsOf(result);
-  w.heading("Interview preparation", {
-    lede: "Questions to prepare for, based on the job's requirements and the gaps in your resume.",
-  });
+  w.heading(w.t("report.interviewTitle"), { lede: w.t("report.interviewLede") });
   if (!questions.length) {
-    w.note("No interview questions were generated for this analysis.");
+    w.note(w.t("results.noQuestions"));
     return;
   }
   questions.forEach((q, i) => {
     const parts = [{ text: q.question, size: 10.5, indent: 20 }];
-    const source = questionSourceLabel(q.source);
+    const source = questionSourceLabel(q.source, w.t);
     if (source) parts.push({ text: source, size: 8.5, color: MUTED, indent: 20, gapBefore: 2 });
     const number = {
       width: 14,
@@ -599,8 +651,8 @@ function drawInterview(w, result) {
 
 function drawDisclaimer(w) {
   const parts = [
-    { text: "About this report", size: 9.5, style: "bold", color: SECONDARY, indent: 14, rightInset: 14 },
-    { text: DISCLAIMER, size: 9.5, color: MUTED, indent: 14, rightInset: 14, gapBefore: 3 },
+    { text: w.t("report.aboutTitle"), size: 9.5, style: "bold", color: SECONDARY, indent: 14, rightInset: 14 },
+    { text: w.t("disclaimer"), size: 9.5, color: MUTED, indent: 14, rightInset: 14, gapBefore: 3 },
   ];
   const { height } = w.measure(parts);
   w.y += 16;
@@ -611,7 +663,8 @@ function drawDisclaimer(w) {
   w.block(parts, { gapAfter: 12 });
 }
 
-function drawFooters(doc, family) {
+function drawFooters(w) {
+  const { doc } = w;
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page);
@@ -619,24 +672,32 @@ function drawFooters(doc, family) {
     doc.setDrawColor(LINE);
     doc.setLineWidth(0.6);
     doc.line(MARGIN_X, y - 10, MARGIN_X + CONTENT_WIDTH, y - 10);
-    doc.setFont(family, "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(MUTED);
-    doc.text("AI Resume Copilot · Resume match report", MARGIN_X, y, { baseline: "top" });
-    doc.text(`Page ${page} of ${pages}`, MARGIN_X + CONTENT_WIDTH, y, { baseline: "top", align: "right" });
+    w.setFont(8.5, "normal", MUTED);
+    w.label(w.t("report.footer"), w.startX(), y, { align: w.startAlign });
+    w.label(w.t("report.page", { page, pages }), w.endX(), y, { align: w.endAlign });
   }
 }
 
 const UNICODE_FAMILY = "Arimo";
 
+// PDF metadata (title, subject) is written in a Latin-1 encoding by jsPDF, so
+// a translation that doesn't fit it (Hebrew) keeps the English metadata. The
+// visible report is translated either way.
+const ENGLISH = createTranslator("en");
+const metadataText = (t, key) => {
+  const text = t(key);
+  return [...text].every((char) => char.codePointAt(0) <= 0xff) ? text : ENGLISH.t(key);
+};
+
 // Returns the jsPDF document for an analysis result. `fonts` ({ normal, bold,
 // italic } base64 TTF data) switches the whole report to that font; without
 // it the built-in Helvetica is used. jsPDF embeds only the glyphs used.
-export function buildReport(result, generatedAt = new Date(), fonts = null) {
+// `i18n` is a translator from src/i18n (default: English).
+export function buildReport(result, generatedAt = new Date(), fonts = null, i18n = ENGLISH) {
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
   doc.setProperties({
-    title: "Resume match report",
-    subject: "Resume analysis from AI Resume Copilot",
+    title: metadataText(i18n.t, "report.title"),
+    subject: metadataText(i18n.t, "report.subject"),
     creator: "AI Resume Copilot",
   });
   let family = "helvetica";
@@ -648,7 +709,7 @@ export function buildReport(result, generatedAt = new Date(), fonts = null) {
     }
     family = UNICODE_FAMILY;
   }
-  const w = new Writer(doc, family);
+  const w = new Writer(doc, family, i18n);
 
   drawHeader(w, generatedAt);
   drawScore(w, result);
@@ -657,15 +718,15 @@ export function buildReport(result, generatedAt = new Date(), fonts = null) {
   drawEdits(w, result);
   drawInterview(w, result);
   drawDisclaimer(w);
-  drawFooters(doc, family);
+  drawFooters(w);
   return doc;
 }
 
-export async function downloadReport(result, generatedAt = new Date()) {
+export async function downloadReport(result, { i18n = ENGLISH, generatedAt = new Date() } = {}) {
   let fonts = null;
-  if (needsUnicodeFont(result)) {
+  if (needsUnicodeFont(result, CATALOGS[i18n.lang])) {
     const { loadUnicodeFonts } = await import("./reportFonts.js");
     fonts = await loadUnicodeFonts();
   }
-  buildReport(result, generatedAt, fonts).save(reportFileName(generatedAt));
+  buildReport(result, generatedAt, fonts, i18n).save(reportFileName(generatedAt));
 }

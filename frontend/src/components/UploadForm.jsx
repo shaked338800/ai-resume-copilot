@@ -1,13 +1,15 @@
 import { useRef, useState } from "react";
 import { ArrowRightIcon, CloseIcon, FileIcon, UploadIcon } from "./Icons";
+import { useI18n } from "../i18n/context";
 
 // Mirrors the backend limit on job descriptions (MAX_JOB_DESCRIPTION_LENGTH).
 const MAX_JOB_DESCRIPTION = 10000;
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // backend rejects PDFs over 5 MB
 
-function formatSize(bytes) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+function formatSize(bytes, t, formatNumber) {
+  if (bytes < 1024 * 1024) return t("form.sizeKb", { size: Math.max(1, Math.round(bytes / 1024)) });
+  const megabytes = formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return t("form.sizeMb", { size: megabytes });
 }
 
 function isPdf(file) {
@@ -15,8 +17,10 @@ function isPdf(file) {
 }
 
 export default function UploadForm({ onSubmit, loading }) {
+  const { t, formatNumber } = useI18n();
   const [file, setFile] = useState(null);
   const [jobDescription, setJobDescription] = useState("");
+  // A catalog key rather than text, so the message follows a language switch.
   const [validationError, setValidationError] = useState("");
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef(null);
@@ -24,11 +28,11 @@ export default function UploadForm({ onSubmit, loading }) {
   function chooseFile(selected) {
     if (!selected) return;
     if (!isPdf(selected)) {
-      setValidationError("Choose a PDF file. Other formats aren't supported yet.");
+      setValidationError("form.errors.notPdf");
       return;
     }
     if (selected.size > MAX_FILE_BYTES) {
-      setValidationError("This PDF is larger than 5 MB. Upload a smaller file.");
+      setValidationError("form.errors.tooLarge");
       return;
     }
     setFile(selected);
@@ -49,11 +53,11 @@ export default function UploadForm({ onSubmit, loading }) {
   function handleSubmit(event) {
     event.preventDefault();
     if (!file) {
-      setValidationError("Add your resume as a PDF to continue.");
+      setValidationError("form.errors.missingFile");
       return;
     }
     if (!jobDescription.trim()) {
-      setValidationError("Paste the job description to continue.");
+      setValidationError("form.errors.missingJob");
       return;
     }
     setValidationError("");
@@ -69,7 +73,7 @@ export default function UploadForm({ onSubmit, loading }) {
         <div className="field">
           <span className="field-label" id="resume-label">
             <span className="step" aria-hidden="true">1</span>
-            Your resume
+            {t("form.resumeLabel")}
           </span>
           {file ? (
             <div className="file-card">
@@ -77,17 +81,17 @@ export default function UploadForm({ onSubmit, loading }) {
                 <FileIcon size={22} />
               </span>
               <div className="file-card-text">
-                <span className="file-card-name" title={file.name}>
+                <span className="file-card-name" title={file.name} dir="auto">
                   {file.name}
                 </span>
-                <span className="file-card-meta">PDF, {formatSize(file.size)}</span>
+                <span className="file-card-meta">{t("form.fileMeta", { size: formatSize(file.size, t, formatNumber) })}</span>
               </div>
               <button
                 type="button"
                 className="icon-button"
                 onClick={clearFile}
                 disabled={loading}
-                aria-label={`Remove ${file.name}`}
+                aria-label={t("form.removeFile", { name: file.name })}
               >
                 <CloseIcon size={18} />
               </button>
@@ -105,8 +109,8 @@ export default function UploadForm({ onSubmit, loading }) {
               <span className="dropzone-icon">
                 <UploadIcon size={22} />
               </span>
-              <p className="dropzone-title">Drop your PDF here</p>
-              <p className="dropzone-hint">or</p>
+              <p className="dropzone-title">{t("form.dropTitle")}</p>
+              <p className="dropzone-hint">{t("form.or")}</p>
               <button
                 type="button"
                 className="secondary-button"
@@ -114,9 +118,9 @@ export default function UploadForm({ onSubmit, loading }) {
                 disabled={loading}
                 aria-describedby="resume-label"
               >
-                Choose a file
+                {t("form.chooseFile")}
               </button>
-              <p className="dropzone-hint">PDF with selectable text, up to 5 MB</p>
+              <p className="dropzone-hint">{t("form.dropHint")}</p>
             </div>
           )}
           <input
@@ -133,34 +137,35 @@ export default function UploadForm({ onSubmit, loading }) {
         <div className="field">
           <label className="field-label" htmlFor="job-description">
             <span className="step" aria-hidden="true">2</span>
-            Job description
+            {t("form.jobLabel")}
           </label>
           <textarea
             id="job-description"
-            placeholder="Paste the full job description, including requirements and nice-to-haves."
+            placeholder={t("form.jobPlaceholder")}
             value={jobDescription}
             onChange={(event) => setJobDescription(event.target.value)}
             disabled={loading}
             aria-describedby="jd-count"
           />
           <span id="jd-count" className={`char-count${overLimit ? " is-over" : ""}`}>
-            {charCount.toLocaleString()} / {MAX_JOB_DESCRIPTION.toLocaleString()} characters
+            {t("form.charCount", { count: charCount, max: MAX_JOB_DESCRIPTION })}
           </span>
         </div>
       </div>
 
       <div className="upload-footer">
-        {validationError ? (
-          <p className="field-error" role="alert">
-            {validationError}
-          </p>
-        ) : (
-          <p className="upload-note">
-            Your resume text is sent to AI providers for this analysis. This app doesn't save it.
-          </p>
-        )}
+        <div className="upload-notes">
+          {validationError ? (
+            <p className="field-error" role="alert">
+              {t(validationError)}
+            </p>
+          ) : (
+            <p className="upload-note">{t("form.privacyNote")}</p>
+          )}
+          <p className="upload-note upload-note-language">{t("form.languageNote")}</p>
+        </div>
         <button type="submit" className="primary-button" disabled={loading || overLimit}>
-          <span>{loading ? "Analyzing..." : "Analyze match"}</span>
+          <span>{loading ? t("form.submitting") : t("form.submit")}</span>
           {!loading && <ArrowRightIcon size={17} />}
         </button>
       </div>

@@ -59,7 +59,8 @@ Only what's actually implemented:
 - **Deterministic fallback** — if tool calling keeps failing after retries, the app runs the retrieval directly in Python (no LLM involved) and asks the model for the final JSON with no tools attached, so one flaky step doesn't fail the whole request.
 - **Friendly error handling** — malformed model output, provider rate limits, and provider configuration problems (rejected API key, unknown or retired model) are caught and turned into a clean, readable message instead of a raw exception string. Rate limits are told apart: a temporary per-minute limit ("wait about 20 seconds"), an exhausted daily quota, or a single request that's too large.
 - **React frontend** — one page: upload form, loading/error states, results view. No routing, no state management library. Resume- and model-derived text uses automatic text direction, so Hebrew and mixed Hebrew/English content reads right-to-left while the English interface stays unchanged.
-- **PDF report export** — "Download report" builds a printable PDF of the analysis (score, requirement breakdown with evidence, strengths and gaps, suggestions, rewritten bullets, interview questions, disclaimer) entirely in the browser with jsPDF; nothing extra is sent anywhere. Hebrew and mixed Hebrew/English text is laid out right-to-left using jsPDF's Unicode bidi engine, with bracket pairing added on top. A Unicode font (Arimo, SIL OFL 1.1) is downloaded only when a report contains text the built-in PDF font can't show. Limitations: scripts Arimo doesn't cover (Chinese, Japanese, Korean, Arabic) appear as `?`; Hebrew vowel marks may be misplaced; text copied *out of* a Hebrew PDF comes out in display order rather than reading order; on iOS Safari the PDF may open in a viewer instead of downloading.
+- **Interface languages** — English (default), Hebrew (right-to-left) and Spanish, chosen from the globe menu in the navbar and remembered in `localStorage` (falls back to English if storage is unavailable or holds an unknown value). A small built-in i18n module (`frontend/src/i18n/`) uses `Intl` for plurals, numbers and dates; `npm run i18n:check` verifies that every catalog has the same keys, placeholders and markup as English. Only the interface is translated: the analysis itself (requirements, strengths, gaps, suggestions, bullets, interview questions) is still written in English by the model, and analysis works best with English resumes and job descriptions. Uploaded documents are never translated.
+- **PDF report export** — "Download report" builds a printable PDF of the analysis (score, requirement breakdown with evidence, strengths and gaps, suggestions, rewritten bullets, interview questions, disclaimer) entirely in the browser with jsPDF; nothing extra is sent anywhere. Headings and labels follow the interface language (Hebrew reports mirror the page layout); the analysis content stays as returned. Hebrew and mixed Hebrew/English text is laid out right-to-left using jsPDF's Unicode bidi engine, with bracket pairing added on top. A Unicode font (Arimo, SIL OFL 1.1) is downloaded only when a report contains text the built-in PDF font can't show. Limitations: scripts Arimo doesn't cover (Chinese, Japanese, Korean, Arabic) appear as `?`; Hebrew vowel marks may be misplaced; text copied *out of* a Hebrew PDF comes out in display order rather than reading order; on iOS Safari the PDF may open in a viewer instead of downloading.
 - **Copy all bullets** — copies every rewritten bullet at once, as `• ` lines plus an HTML list so Word and Google Docs paste real bullet points. "Copied" appears only after the browser confirms the write; a rejected write, or one that doesn't finish within 3 seconds, shows "Copy failed". Limitations: browsers only allow clipboard access on HTTPS or `localhost` (opening the dev server by LAN IP shows "Copy failed"), and a write that completes after the 3-second limit is still reported as failed.
 - **FastAPI backend** — the API itself, with CORS enabled so the frontend can call it from a different port.
 
@@ -161,7 +162,10 @@ frontend/
     analysis.js                 display helpers shared by the results view and the PDF
     reportPdf.js                client-side PDF report (loaded on demand)
     reportFonts.js              Unicode font for non-Latin reports (loaded only when needed)
-    components/                 UploadForm, ResultsPanel, ScoreOverview, ActionButtons, Icons
+    errors.js                   maps API errors to localized messages
+    i18n/                       language list, translator, provider and message catalogs (en, he, es)
+    components/                 UploadForm, ResultsPanel, ScoreOverview, ActionButtons, LanguageSwitcher, Icons
+  scripts/check-i18n.mjs        translation catalog consistency check (npm run i18n:check)
   public/licenses/              licenses of fonts served with the site
 ```
 
@@ -262,6 +266,7 @@ cd frontend
 npm ci            # installs exactly what package-lock.json records
 npm run dev
 npm run lint      # oxlint
+npm run i18n:check  # translation catalogs: keys, placeholders, plurals
 npm run build     # production build in frontend/dist
 ```
 
@@ -311,7 +316,8 @@ The backend only accepts browser requests from origins in the CORS allowlist in 
 - **Injection screening is pattern-based.** Paraphrased injections can get through, and an unusual legitimate sentence can still be removed; the user is told when that happens.
 - **Model output varies.** Grounding removes unsupported claims, but invented content made of ordinary words can pass, and the hosted model can change without notice.
 - **Free-tier providers.** Groq's per-minute and daily limits apply to everyone using the deployed app; the app reports them clearly but has no second provider to fall back to.
-- **PDF reports:** Hebrew and Latin scripts only (others show as `?`); Hebrew vowel marks may be misplaced; text copied out of a Hebrew PDF comes out in display order; iOS Safari may open the PDF instead of downloading it.
+- **Interface languages only.** Hebrew and Spanish translate the interface and PDF labels; the analysis content stays in English, and server error details are shown in English under a localized message.
+- **PDF reports:** Hebrew and Latin scripts only (others show as `?`); Hebrew vowel marks may be misplaced; text copied out of a Hebrew PDF comes out in display order; PDF document metadata (title, subject) stays in English for Hebrew reports; iOS Safari may open the PDF instead of downloading it.
 - **Clipboard:** works only on HTTPS or `localhost`; a write that takes longer than 3 seconds is reported as failed even if it completes.
 - **Stateless and anonymous.** No accounts or history; the rate limiter is in memory and per instance.
 
@@ -351,6 +357,8 @@ MIT.
 
 The PDF report can embed the Arimo font (© The Arimo Project Authors), licensed under the SIL Open Font License 1.1 and distributed via `@expo-google-fonts/arimo`. The license is served with the site at [`frontend/public/licenses/Arimo-OFL-1.1.txt`](frontend/public/licenses/Arimo-OFL-1.1.txt).
 
+The Hebrew interface uses the Heebo font (© The Heebo Project Authors), licensed under the SIL Open Font License 1.1 and loaded from Google Fonts; it is not bundled with the app.
+
 ---
 
 ## Acknowledgements
@@ -360,5 +368,6 @@ The PDF report can embed the Arimo font (© The Arimo Project Authors), licensed
 - [React](https://react.dev/) — the frontend.
 - [jsPDF](https://github.com/parallax/jsPDF) — client-side PDF generation, including its Unicode bidi engine.
 - [Arimo](https://github.com/googlefonts/arimo) — the Unicode font used for Hebrew PDF reports.
+- [Heebo](https://github.com/OdedEzer/heebo) — the Hebrew interface font.
 - [Groq](https://groq.com/) — free-tier inference for the agent.
 - [Google Gemini](https://ai.google.dev/) — free-tier embeddings for the RAG retriever.

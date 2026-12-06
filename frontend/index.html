@@ -2,6 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Applies the saved interface language before the app renders, so a
+      // right-to-left page never flashes left-to-right. Keep the list in sync
+      // with src/i18n/languages.js (npm run i18n:check verifies it).
+      (function () {
+        var languages = {"en":"ltr","he":"rtl","es":"ltr"};
+        try {
+          var code = window.localStorage.getItem("arc.lang");
+          if (code && Object.prototype.hasOwnProperty.call(languages, code)) {
+            document.documentElement.lang = code;
+            document.documentElement.dir = languages[code];
+          }
+        } catch (e) {
+          // Storage unavailable: stay on the English default.
+        }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#09090e" />
@@ -9,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Heebo:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <title>AI Resume Copilot</title>

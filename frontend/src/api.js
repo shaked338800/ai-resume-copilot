@@ -1,4 +1,18 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+
+// A failed analysis request. `serverMessage` is the API's own (English) text,
+// when there is one; `status` and `reason` are the structured parts that the
+// interface uses to describe the error in the selected language.
+export class ApiError extends Error {
+  constructor({ kind, status = null, reason = null, serverMessage = "" }) {
+    super(serverMessage || kind);
+    this.name = "ApiError";
+    this.kind = kind; // "network" | "http"
+    this.status = status;
+    this.reason = reason;
+    this.serverMessage = serverMessage;
+  }
+}
 
 function extractErrorMessage(body) {
   const detail = body?.detail;
@@ -11,7 +25,7 @@ function extractErrorMessage(body) {
   // {"detail": ...} wrapper - prefer the friendlier "message" field.
   if (typeof body?.message === "string") return body.message;
   if (typeof body?.error === "string") return body.error;
-  return "Something went wrong while analyzing the resume.";
+  return "";
 }
 
 export async function analyzeResumeUpload(file, jobDescription) {
@@ -26,15 +40,18 @@ export async function analyzeResumeUpload(file, jobDescription) {
       body: formData,
     });
   } catch {
-    throw new Error(
-      `Could not reach the API at ${API_BASE_URL}. Is the backend running?`
-    );
+    throw new ApiError({ kind: "network" });
   }
 
   const body = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body));
+    throw new ApiError({
+      kind: "http",
+      status: response.status,
+      reason: typeof body?.reason === "string" ? body.reason : null,
+      serverMessage: extractErrorMessage(body),
+    });
   }
 
   return body;
