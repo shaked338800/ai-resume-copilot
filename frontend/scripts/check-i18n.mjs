@@ -11,7 +11,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CATALOGS } from "../src/i18n/core.js";
+import { gapItems, requirementNote } from "../src/analysis.js";
+import { CATALOGS, createTranslator } from "../src/i18n/core.js";
 import { LANGUAGES } from "../src/i18n/languages.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -116,10 +117,43 @@ else {
   }
 }
 
+// Gaps and notes rebuilt from the API's structured data must read, in
+// English, exactly like the API's own sentences (examples from
+// tests/test_gap_details.py).
+const englishText = createTranslator("en");
+const GAP_EXAMPLES = [
+  [{ kind: "years_short", requirement: "5+ years of Python", years_found: 2.9, years_required: 5 },
+    "5+ years of Python (about 2.9 years found for 5+ required)"],
+  [{ kind: "components", requirement: "Automated testing and CI/CD", components: { shown: ["Automated testing (pytest)"], partly: [], missing: ["CI/CD"] } },
+    "Automated testing and CI/CD (shown: Automated testing (pytest); missing: CI/CD)"],
+  [{ kind: "related", requirement: "Django", related: ["flask"] }, "Django (not shown; related experience: flask)"],
+  [{ kind: "negated", requirement: "Django", transferable: ["flask"] },
+    "Django (the resume states no experience with it; transferable: flask)"],
+  [{ kind: "listed", requirement: "Tableau" }, "Tableau (listed, but not shown in work or project experience)"],
+  [{ kind: "partly", requirement: "Go" }, "Go (only partly shown)"],
+  [{ kind: "not_assessed", requirement: "Strong communication skills" }, "Strong communication skills (not assessed)"],
+  [{ kind: "model_note", requirement: "Stakeholder management", note: "Managed partners", unverified: true },
+    "Stakeholder management (Managed partners (no verifiable resume quote))"],
+  [{ kind: "not_shown", requirement: "Terraform", priority: "optional" }, "Nice to have: Terraform (not shown in the resume)"],
+  [{ kind: "injection", locations: ["resume", "job_description"] },
+    "Red flag: instruction-like text aimed at AI screening was removed from the resume and job description"],
+];
+const items = gapItems({ gaps: GAP_EXAMPLES.map(([, text]) => text), gap_details: GAP_EXAMPLES.map(([d]) => d) }, englishText);
+items.forEach(({ label, requirement, detail }, i) => {
+  const head = [label, requirement].filter(Boolean).join(" ");
+  const text = detail ? `${head} (${detail})` : head;
+  if (text !== GAP_EXAMPLES[i][1]) fail(`gap text "${text}" differs from the API's "${GAP_EXAMPLES[i][1]}"`);
+});
+const note = requirementNote(
+  { note_code: "components", note_components: { shown: ["Docker"], partly: [], missing: ["Kubernetes"] } },
+  englishText.t,
+);
+if (note !== "Shown: Docker; missing: Kubernetes.") fail(`requirement note "${note}" differs from the API's`);
+
 if (errors.length) {
   console.error(`i18n check failed (${errors.length}):\n- ${errors.join("\n- ")}`);
   process.exit(1);
 }
 console.log(
-  `i18n check passed: ${codes.length} languages, ${english.size} keys each, ${used} literal key uses in src/ verified.`,
+  `i18n check passed: ${codes.length} languages, ${english.size} keys each, ${used} literal key uses in src/ verified, English gap wording matches the API.`,
 );

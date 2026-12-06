@@ -136,6 +136,29 @@ const es = {
     niceToHaveMarker: "(deseable)",
   },
 
+  gaps: {
+    optionalLabel: "Deseable:",
+    negated: "el currículum indica que no hay experiencia en esto",
+    transferable: "experiencia transferible: {skills}",
+    yearsShort: "se encontraron unos {found} años de experiencia; se requieren al menos {required}",
+    listed: "aparece en la lista de habilidades, pero no en la experiencia laboral ni en proyectos",
+    shown: "demostrado: {items}",
+    partlyShown: "demostrado en parte: {items}",
+    missing: "falta: {items}",
+    partSeparator: "; ",
+    related: "no se demuestra; experiencia relacionada: {skills}",
+    partly: "solo se demuestra en parte",
+    notAssessed: "no evaluado",
+    notShown: "no aparece en el currículum",
+    unverified: "(sin una cita verificable del currículum)",
+    noteEnd: ".",
+    injection: {
+      resume: "Alerta: se eliminó del currículum un texto que parecía contener instrucciones para un sistema de selección con IA",
+      jobDescription: "Alerta: se eliminó de la descripción del puesto un texto que parecía contener instrucciones para un sistema de selección con IA",
+      both: "Alerta: se eliminó del currículum y de la descripción del puesto un texto que parecía contener instrucciones para un sistema de selección con IA",
+    },
+  },
+
   results: {
     contentNote:
       "El texto del análisis está en inglés. Las citas de tu currículum y de la descripción del puesto se muestran tal como están escritas.",

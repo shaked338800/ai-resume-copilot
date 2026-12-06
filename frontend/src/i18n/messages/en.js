@@ -140,6 +140,31 @@ const en = {
     niceToHaveMarker: "(nice to have)",
   },
 
+  // Gaps and requirement notes, built from the API's structured gap data.
+  // In English these reproduce the API's own sentences word for word.
+  gaps: {
+    optionalLabel: "Nice to have:",
+    negated: "the resume states no experience with it",
+    transferable: "transferable: {skills}",
+    yearsShort: "about {found} years found for {required}+ required",
+    listed: "listed, but not shown in work or project experience",
+    shown: "shown: {items}",
+    partlyShown: "partly shown: {items}",
+    missing: "missing: {items}",
+    partSeparator: "; ",
+    related: "not shown; related experience: {skills}",
+    partly: "only partly shown",
+    notAssessed: "not assessed",
+    notShown: "not shown in the resume",
+    unverified: "(no verifiable resume quote)",
+    noteEnd: ".",
+    injection: {
+      resume: "Red flag: instruction-like text aimed at AI screening was removed from the resume",
+      jobDescription: "Red flag: instruction-like text aimed at AI screening was removed from the job description",
+      both: "Red flag: instruction-like text aimed at AI screening was removed from the resume and job description",
+    },
+  },
+
   results: {
     contentNote:
       "The analysis text below is in English. Quotes from your resume and the job description are shown exactly as written.",

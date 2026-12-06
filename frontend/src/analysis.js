@@ -78,6 +78,120 @@ export function splitGap(text) {
   return match ? { main: match[1], detail: match[2] } : { main: text, detail: "" };
 }
 
+// --- Gaps and requirement notes ------------------------------------------------
+// The API sends each gap twice: as an English sentence (`gaps`) and as data
+// (`gap_details`: a kind plus its values). Built from the data, a gap reads
+// naturally in the interface language; requirement text, skill names and the
+// model's own notes are inserted exactly as written. In English the result
+// is word for word the API's sentence. Older responses without the data fall
+// back to the sentence.
+
+const listOf = (items) => (items ?? []).join(", ");
+
+function componentsText(lists, t) {
+  const parts = [];
+  if (lists?.shown?.length) parts.push(t("gaps.shown", { items: listOf(lists.shown) }));
+  if (lists?.partly?.length) parts.push(t("gaps.partlyShown", { items: listOf(lists.partly) }));
+  if (lists?.missing?.length) parts.push(t("gaps.missing", { items: listOf(lists.missing) }));
+  return parts.join(t("gaps.partSeparator"));
+}
+
+function modelNote(note, unverified, t) {
+  return [note, unverified ? t("gaps.unverified") : ""].filter(Boolean).join(" ");
+}
+
+function gapDetailText(d, { t, formatNumber }) {
+  switch (d.kind) {
+    case "negated":
+      return d.transferable?.length
+        ? t("gaps.negated") + t("gaps.partSeparator") + t("gaps.transferable", { skills: listOf(d.transferable) })
+        : t("gaps.negated");
+    case "years_short":
+      return t("gaps.yearsShort", {
+        found: formatNumber(d.years_found ?? 0, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        required: formatNumber(d.years_required ?? 0, { maximumFractionDigits: 2 }),
+      });
+    case "listed":
+      return t("gaps.listed");
+    case "components":
+      return componentsText(d.components, t);
+    case "related":
+      return t("gaps.related", { skills: listOf(d.related) });
+    case "partly":
+      return t("gaps.partly");
+    case "model_note":
+      return modelNote(d.note, d.unverified, t);
+    case "not_assessed":
+      return t("gaps.notAssessed");
+    case "not_shown":
+      return t("gaps.notShown");
+    default:
+      return null;
+  }
+}
+
+const INJECTION_KEYS = {
+  "resume": "gaps.injection.resume",
+  "job_description": "gaps.injection.jobDescription",
+  "job_description,resume": "gaps.injection.both",
+};
+
+// [{ label, requirement, detail, tone }] for the gaps list. `label` is an
+// interface prefix ("Nice to have:") or the whole line for a red flag;
+// `requirement` is the job description's wording, shown as written.
+export function gapItems(result, i18n) {
+  const { t } = i18n;
+  const gaps = result.gaps ?? [];
+  const details = result.gap_details ?? [];
+  if (details.length !== gaps.length) {
+    return gaps.map((gap) => {
+      const { main, detail } = splitGap(gap);
+      return { label: "", requirement: main, detail, tone: gap.startsWith("Red flag") ? "missing" : "partial" };
+    });
+  }
+  return details.map((d, i) => {
+    if (d.kind === "injection") {
+      const key = INJECTION_KEYS[[...(d.locations ?? [])].sort().join(",")];
+      return key
+        ? { label: t(key), requirement: "", detail: "", tone: "missing" }
+        : { label: "", requirement: gaps[i], detail: "", tone: "missing" };
+    }
+    const detail = gapDetailText(d, i18n);
+    // An explanation this version doesn't know yet: keep the API's sentence.
+    if (detail === null) return { label: "", ...splitGapFields(gaps[i]), tone: "partial" };
+    return {
+      label: d.priority === "optional" ? t("gaps.optionalLabel") : "",
+      requirement: d.requirement,
+      detail,
+      tone: "partial",
+    };
+  });
+}
+
+function splitGapFields(gap) {
+  const { main, detail } = splitGap(gap);
+  return { requirement: main, detail };
+}
+
+// A requirement's note in the interface language: which parts are shown or
+// missing, or the model's own explanation (in its own language). Falls back
+// to the API's English `note`.
+export function requirementNote(r, t) {
+  switch (r.note_code) {
+    case "components": {
+      const text = componentsText(r.note_components, t);
+      return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) + t("gaps.noteEnd") : r.note;
+    }
+    case "not_assessed":
+      return t("gaps.notAssessed");
+    case "model":
+    case "model_unverified":
+      return modelNote(r.model_note, r.note_code === "model_unverified", t);
+    default:
+      return r.note ?? "";
+  }
+}
+
 // Newer API versions add evidence and question provenance; fall back to the
 // plain string lists when they're absent.
 export function bulletsOf(result) {

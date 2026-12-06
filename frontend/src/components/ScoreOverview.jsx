@@ -8,6 +8,7 @@ import {
   contentDir,
   countStates,
   coverageSentence,
+  requirementNote,
   stateLabel,
   stateOf,
   supportingQuote,
@@ -44,6 +45,7 @@ function RequirementDetails({ requirements }) {
         {requirements.map((r) => {
           const state = stateOf(r);
           const quote = supportingQuote(r);
+          const note = requirementNote(r, t);
           return (
             <li key={r.id} className="requirement-row" dir={contentDir(r.text)}>
               <span className={`state-pill is-${state}`}>{stateLabel(state, t)}</span>
@@ -63,7 +65,7 @@ function RequirementDetails({ requirements }) {
                     <span dir="auto">{quote}</span>
                   </p>
                 )}
-                {r.note && (!quote || state === "partial") && <p className="requirement-note" dir="auto">{r.note}</p>}
+                {note && (!quote || state === "partial") && <p className="requirement-note" dir="auto">{note}</p>}
               </div>
             </li>
           );

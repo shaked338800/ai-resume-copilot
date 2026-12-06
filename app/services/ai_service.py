@@ -27,7 +27,7 @@ from app import config
 from app.prompts.resume_analysis_prompt import RESPONSE_JSON_SCHEMA_HINT, build_messages
 from app.schemas import LLMResumeAnalysis, ResumeAnalysisResult
 from app.security_utils import redact_secrets, truncate
-from app.schemas import EvidenceItem, InterviewQuestionDetail, RequirementScore, ScoreBreakdown
+from app.schemas import EvidenceItem, GapDetail, InterviewQuestionDetail, RequirementScore, ScoreBreakdown
 from app.services.grounding import ground_analysis
 from app.services.injection import remove_suspected_injections
 from app.services.requirements import Requirement, parse_requirements
@@ -43,7 +43,7 @@ from app.services.resume_profile import (
 from app.services.scoring import (
     SCORING_VERSION,
     ScoreResult,
-    gaps_from_results,
+    gap_entries,
     mentions_not_only_negated,
     score_requirements,
     strength_supported,
@@ -545,13 +545,16 @@ def _finalize(raw_content: str | None, ctx: AnalysisContext) -> ResumeAnalysisRe
         ][:6]
     result.strengths = strengths
 
-    gaps = gaps_from_results(score.requirements)
+    entries = gap_entries(score.requirements)
     if ctx.injection_locations:
-        gaps.append(
+        entries.append((
             "Red flag: instruction-like text aimed at AI screening was removed from the "
-            + " and ".join(loc.replace("_", " ") for loc in ctx.injection_locations)
-        )
-    result.gaps = gaps[:30]
+            + " and ".join(loc.replace("_", " ") for loc in ctx.injection_locations),
+            {"kind": "injection", "locations": list(ctx.injection_locations)},
+        ))
+    entries = entries[:30]
+    result.gaps = [text for text, _ in entries]
+    result.gap_details = [_gap_detail(detail) for _, detail in entries]
     result.match_score = score.score
     result.removed_unsupported_items = removed
     result.prompt_injection_suspected = bool(ctx.injection_locations)
@@ -561,6 +564,15 @@ def _finalize(raw_content: str | None, ctx: AnalysisContext) -> ResumeAnalysisRe
     result.interview_question_details = details
     result.interview_questions = [d.question for d in details]
     return result
+
+
+def _gap_detail(detail: dict) -> GapDetail:
+    # Same bounds as the `gaps` strings and requirement texts.
+    clipped = dict(detail)
+    for key in ("requirement", "note"):
+        if key in clipped:
+            clipped[key] = clipped[key][:1000]
+    return GapDetail(**clipped)
 
 
 _SELF_REFERENCE_RE = re.compile(
@@ -616,6 +628,9 @@ def _breakdown(score: ScoreResult, ctx: AnalysisContext) -> ScoreBreakdown:
                 years_found=r.years_found,
                 years_required=r.requirement.min_years,
                 note=r.note[:400],
+                note_code=r.note_code,
+                model_note=r.model_note[:400],
+                note_components=r.note_components,
             )
             for r in score.requirements[:30]
         ],

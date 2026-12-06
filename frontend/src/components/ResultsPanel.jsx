@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import ScoreOverview from "./ScoreOverview";
 import { CopyButton, DownloadReportButton } from "./ActionButtons";
 import { ChatIcon, CheckIcon, EditIcon, GapIcon, QuoteIcon } from "./Icons";
-import { bulletsOf, contentDir, questionSourceLabel, questionsOf, splitGap, stripListMarker } from "../analysis";
+import { bulletsOf, contentDir, gapItems, questionSourceLabel, questionsOf, stripListMarker } from "../analysis";
 import { useI18n } from "../i18n/context";
 
 // Interface text is translated; everything that comes from the analysis
@@ -39,19 +39,18 @@ function FitTab({ strengths, gaps }) {
         </h3>
         {gaps.length ? (
           <ul className="item-list">
-            {gaps.map((gap, i) => {
-              const { main, detail } = splitGap(gap);
-              return (
-                <li
-                  key={i}
-                  className={`item ${gap.startsWith("Red flag") ? "is-missing" : "is-partial"}`}
-                  dir={contentDir(main)}
-                >
-                  <span dir="auto">{main}</span>
-                  {detail && <span className="item-detail" dir="auto">{detail}</span>}
-                </li>
-              );
-            })}
+            {gaps.map(({ label, requirement, detail, tone }, i) => (
+              // The row takes the direction of the requirement as written
+              // (or of the interface, for a red flag).
+              <li key={i} className={`item is-${tone}`} dir={requirement ? contentDir(requirement) : undefined}>
+                <span>
+                  {label}
+                  {label && requirement && " "}
+                  {requirement && <bdi>{requirement}</bdi>}
+                </span>
+                {detail && <span className="item-detail" dir="auto">{detail}</span>}
+              </li>
+            ))}
           </ul>
         ) : (
           <EmptyNote>{t("results.noGaps")}</EmptyNote>
@@ -170,9 +169,10 @@ function InterviewTab({ questions }) {
 }
 
 export default function ResultsPanel({ result }) {
-  const { t, dir } = useI18n();
+  const i18n = useI18n();
+  const { t, dir } = i18n;
   const strengths = result.strengths ?? [];
-  const gaps = result.gaps ?? [];
+  const gaps = gapItems(result, i18n);
   const suggestions = result.resume_improvement_suggestions ?? [];
   const keywords = result.recommended_keywords ?? [];
   const bullets = bulletsOf(result);

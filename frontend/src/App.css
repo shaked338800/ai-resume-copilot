@@ -1787,3 +1787,16 @@ textarea {
     padding-inline: 18px 16px;
   }
 }
+
+/* A detail or note in another script than its row (a Hebrew note under an
+   English requirement, or the reverse) keeps its own reading direction but
+   lines up with the row's text, as in the PDF report. */
+.item[dir="ltr"] .item-detail,
+.requirement-row[dir="ltr"] .requirement-note {
+  text-align: left;
+}
+
+.item[dir="rtl"] .item-detail,
+.requirement-row[dir="rtl"] .requirement-note {
+  text-align: right;
+}

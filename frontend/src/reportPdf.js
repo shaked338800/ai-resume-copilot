@@ -18,7 +18,8 @@ import {
   coverageSentence,
   questionSourceLabel,
   questionsOf,
-  splitGap,
+  gapItems,
+  requirementNote,
   stateLabel,
   stateOf,
   stripListMarker,
@@ -542,8 +543,9 @@ function drawRequirementGroup(w, title, requirements) {
       parts.push({ text: `“${quote}”`, size: 9.5, style: "italic", color: MUTED, indent, gapBefore: 2 });
     }
     // A partly met "X and Y" also says which part is missing.
-    if (r.note && (!quote || state === "partial")) {
-      parts.push({ text: r.note, size: 9.5, color: MUTED, indent, gapBefore: 2 });
+    const note = requirementNote(r, w.t);
+    if (note && (!quote || state === "partial")) {
+      parts.push({ text: note, size: 9.5, color: MUTED, indent, gapBefore: 2 });
     }
     w.block(parts, { marker: pill(w, state, width), gapAfter: 9 });
   }
@@ -571,7 +573,7 @@ function drawList(w, items, tone) {
 
 function drawFit(w, result) {
   const strengths = result.strengths ?? [];
-  const gaps = result.gaps ?? [];
+  const gaps = gapItems(result, w.i18n);
 
   w.heading(w.t("results.strengths"));
   if (strengths.length) drawList(w, strengths, "met");
@@ -582,11 +584,13 @@ function drawFit(w, result) {
     w.note(w.t("results.noGaps"));
     return;
   }
-  for (const gap of gaps) {
-    const { main, detail } = splitGap(gap);
-    const parts = [{ text: main, size: 10.5, indent: 14 }];
+  for (const { label, requirement, detail, tone } of gaps) {
+    // Direction follows the requirement as written (the interface's for a
+    // red flag), as on screen.
+    const text = [label, requirement].filter(Boolean).join(" ");
+    const parts = [{ text, dirText: requirement || (w.rtl ? "א" : "A"), size: 10.5, indent: 14 }];
     if (detail) parts.push({ text: detail, size: 9.5, color: MUTED, indent: 14, gapBefore: 1 });
-    w.block(parts, { marker: w.dot(gap.startsWith("Red flag") ? "missing" : "partial"), gapAfter: 6 });
+    w.block(parts, { marker: w.dot(tone), gapAfter: 6 });
   }
 }
 

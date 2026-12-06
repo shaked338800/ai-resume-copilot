@@ -103,6 +103,13 @@ class RequirementResult:
     transferable: list[dict] = field(default_factory=list)
     years_found: float | None = None
     note: str = ""
+    # Structured form of `note`, so clients can show it in another language
+    # (`note` itself stays the English text): "" | components | not_assessed
+    # | model | model_unverified. model_note is the model's own note text;
+    # note_components lists the shown / partly shown / missing components.
+    note_code: str = ""
+    model_note: str = ""
+    note_components: dict | None = None
 
 
 def _listed_part(credit: float, ev) -> float:
@@ -166,8 +173,11 @@ def _score_concept(req: Requirement, assessment: dict | None, lines: list[Line],
     result.assessed_by = "model"
     if not assessment:
         result.note = "not assessed"
+        result.note_code = "not_assessed"
         return
     result.note = (assessment.get("note") or "")[:300]
+    result.model_note = result.note
+    result.note_code = "model" if result.note else ""
     status = assessment.get("status")
     if status not in ("met", "partial"):
         return
@@ -195,6 +205,7 @@ def _score_concept(req: Requirement, assessment: dict | None, lines: list[Line],
     result.credit = best
     if best == 0 and status in ("met", "partial"):
         result.note = (result.note + " (no verifiable resume quote)").strip()
+        result.note_code = "model_unverified"
 
 
 @dataclass
@@ -240,6 +251,9 @@ def score_requirements(
                 # which part is missing.
                 summary = component_summary(result)
                 result.note = summary[:1].upper() + summary[1:] + "." if summary else ""
+                if summary:
+                    result.note_code = "components"
+                    result.note_components = component_lists(result)
             # Direct evidence only; a negating line is shown with relation
             # "negated" so it's clear why the requirement scored 0.
             result.evidence = [
@@ -335,14 +349,14 @@ def _component_label(req: Requirement, comp: ComponentResult) -> str:
     return comp.alternatives[0]
 
 
-def component_summary(result: RequirementResult) -> str:
+def component_lists(result: RequirementResult) -> dict | None:
     """For a requirement with several skill components that is only partly
-    met, which components are shown and which are missing, e.g.
-    "shown: Automated testing (pytest); missing: CI/CD". Empty when there is
-    nothing to tell apart (one component, or none shown at all)."""
+    met: {"shown", "partly", "missing"} lists of component labels, e.g.
+    shown ["Automated testing (pytest)"], missing ["CI/CD"]. None when there
+    is nothing to tell apart (one component, or none shown at all)."""
     comps = [c for c in result.components if c.level != "years"]
     if len(comps) < 2:
-        return ""
+        return None
     req = result.requirement
 
     def label(c: ComponentResult) -> str:
@@ -353,7 +367,17 @@ def component_summary(result: RequirementResult) -> str:
     partly = [label(c) for c in comps if 0 < c.credit < 0.999]
     missing = [_component_label(req, c) for c in comps if c.credit == 0]
     if not shown and not partly:
+        return None
+    return {"shown": shown, "partly": partly, "missing": missing}
+
+
+def component_summary(result: RequirementResult) -> str:
+    """component_lists as English text, e.g.
+    "shown: Automated testing (pytest); missing: CI/CD"; empty when None."""
+    lists = component_lists(result)
+    if lists is None:
         return ""
+    shown, partly, missing = lists["shown"], lists["partly"], lists["missing"]
     parts = []
     if shown:
         parts.append("shown: " + ", ".join(shown))
@@ -364,33 +388,53 @@ def component_summary(result: RequirementResult) -> str:
     return "; ".join(parts)
 
 
-def gaps_from_results(results: list[RequirementResult]) -> list[str]:
-    gaps = []
+def gap_entries(results: list[RequirementResult]) -> list[tuple[str, dict]]:
+    """Each gap as (English text, structured detail). The text is the
+    long-standing `gaps` string; the detail carries the same information as
+    data (a `kind` plus its values) so clients can word it in any language.
+    Requirement text, skill names and model notes are passed through as
+    written."""
+    entries = []
     for r in results:
         req = r.requirement
         if r.credit >= 0.999:
             continue
         prefix = "Nice to have: " if req.priority == "optional" else ""
+        info = {"requirement_id": req.id, "requirement": req.text, "priority": req.priority}
         transferable = sorted({t["matched"] for t in r.transferable if t.get("matched")})
         if r.level == "negated":
             detail = "the resume states no experience with it"
             if transferable:
                 detail += f"; transferable: {', '.join(transferable)}"
+            info |= {"kind": "negated", "transferable": transferable}
         elif r.years_found is not None and req.min_years and r.years_found < req.min_years:
             detail = f"about {r.years_found:.1f} years found for {req.min_years:g}+ required"
+            info |= {"kind": "years_short", "years_found": r.years_found, "years_required": req.min_years}
         elif r.level == "listed":
             detail = "listed, but not shown in work or project experience"
+            info |= {"kind": "listed"}
         elif r.level == "partial" and component_summary(r):
             detail = component_summary(r)
+            info |= {"kind": "components", "components": component_lists(r)}
         elif r.level == "partial":
             related = sorted({c.matched for c in r.components if c.relation == "related" and c.matched})
             detail = f"not shown; related experience: {', '.join(related)}" if related else "only partly shown"
+            info |= {"kind": "related", "related": related} if related else {"kind": "partly"}
         elif r.assessed_by == "model" and r.note:
             detail = r.note
+            if r.note_code == "not_assessed":
+                info |= {"kind": "not_assessed"}
+            else:
+                info |= {"kind": "model_note", "note": r.model_note, "unverified": r.note_code == "model_unverified"}
         else:
             detail = "not shown in the resume"
-        gaps.append(f"{prefix}{req.text} ({detail})")
-    return gaps
+            info |= {"kind": "not_shown"}
+        entries.append((f"{prefix}{req.text} ({detail})", info))
+    return entries
+
+
+def gaps_from_results(results: list[RequirementResult]) -> list[str]:
+    return [text for text, _ in gap_entries(results)]
 
 
 def mentions_not_only_negated(text: str, lines: list[Line]) -> bool:
