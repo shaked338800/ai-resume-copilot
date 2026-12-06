@@ -46,7 +46,8 @@ and whether keywords are copied verbatim from the job description. Compare a
 run against an English run of the same cases for score, requirement-state,
 token and latency differences. Checks that match English words
 (`question_relevance`, injection obedience markers) aren't comparable across
-languages.
+languages. Results so far, and what they don't show, are in
+[`baselines/phase2b-multilingual_2026-12-06.md`](baselines/phase2b-multilingual_2026-12-06.md).
 
 ## Cost and rate limits
 
